@@ -1,0 +1,12 @@
+// Workspace root for blood_try experiments.
+// Members: lib/ libraries, cli/ command-line tools, app/ apps (web, native/GUI).
+// Adding a new package is just: blood new <category>/<name>
+Workspace {
+    members: ["lib/*", "cli/*", "app/*"]
+    toolchain: "0.0.28"
+
+    grants: [
+        // Grant shared transitive caps needed by common deps (e.g. http).
+        // Each package still declares its own deps/caps in package.blood.
+    ]
+}

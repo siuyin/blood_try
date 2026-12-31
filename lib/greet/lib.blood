@@ -1,0 +1,13 @@
+namespace greet
+
+pub fn hello(name: str) -> str { "hello, $name\n" }
+
+pub fn bye(name: str) -> str { "bye, $name\n" }
+
+test "says hello" {
+    assert hello("world") == "hello, world\n"
+}
+
+test "says bye" {
+    assert bye("world") == "bye, world\n"
+}

@@ -1,0 +1,52 @@
+# Blood store and build outputs
+.blood/
+build/
+bin/
+out/
+dist/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.lib
+*.exp
+
+# Throwaway experiments
+scratch/
+
+# Runtime data and logs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+data/
+tmp/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*secret*
+*Secret*
+*.pem
+*.key
+credentials*.json
+
+# Editor swap files and OS/IDE junk
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Profiles / core dumps
+*.prof
+core
