@@ -272,24 +272,24 @@ fn render_page(today: std.time.Date, opts: GenerateOptions) -> str {
     html.push_str("            <select name=\"what\">\n")
     if opts.what == "one-month" {
         html.push_str("              <option value=\"one-month\" selected>One month</option>\n")
-        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
         html.push_str("              <option value=\"four-months\">4 months</option>\n")
         html.push_str("              <option value=\"eight-months\">8 months</option>\n")
+        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
     } else if opts.what == "whole-year" {
         html.push_str("              <option value=\"one-month\">One month</option>\n")
-        html.push_str("              <option value=\"whole-year\" selected>Whole year</option>\n")
         html.push_str("              <option value=\"four-months\">4 months</option>\n")
         html.push_str("              <option value=\"eight-months\">8 months</option>\n")
+        html.push_str("              <option value=\"whole-year\" selected>Whole year</option>\n")
     } else if opts.what == "four-months" {
         html.push_str("              <option value=\"one-month\">One month</option>\n")
-        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
         html.push_str("              <option value=\"four-months\" selected>4 months</option>\n")
         html.push_str("              <option value=\"eight-months\">8 months</option>\n")
+        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
     } else {
         html.push_str("              <option value=\"one-month\">One month</option>\n")
-        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
         html.push_str("              <option value=\"four-months\">4 months</option>\n")
         html.push_str("              <option value=\"eight-months\" selected>8 months</option>\n")
+        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
     }
     html.push_str("            </select>\n")
     html.push_str("          </label>\n")
