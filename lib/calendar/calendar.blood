@@ -408,20 +408,26 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
                     let cell_x: f32 = grid_left + c.to_f32() * cell_w
                     let cell_top: f32 = grid_top - r.to_f32() * row_h
                     let bx: f32 = cell_x + 4.0 * s
-                    // Slot 0: Morning
+                    // Stack enabled slots contiguously from the top (Morning -> Afternoon -> Night),
+                    // so e.g. -nt alone occupies the top slot and -mn -nt takes 2 adjacent rows.
+                    let drawn: u64 = 0u64
+                    // Slot: Morning
                     if opts.morning {
-                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 0.0 - 5.0 * s
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * drawn.to_f32() - 5.0 * s
                         parts.push(reminder_slot(bx, by, checkbox_size, "Morning", label_size))
+                        drawn += 1u64
                     }
-                    // Slot 1: Afternoon
+                    // Slot: Afternoon
                     if opts.afternoon {
-                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 1.0 - 5.0 * s
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * drawn.to_f32() - 5.0 * s
                         parts.push(reminder_slot(bx, by, checkbox_size, "Afternoon", label_size))
+                        drawn += 1u64
                     }
-                    // Slot 2: Night
+                    // Slot: Night
                     if opts.night {
-                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 2.0 - 5.0 * s
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * drawn.to_f32() - 5.0 * s
                         parts.push(reminder_slot(bx, by, checkbox_size, "Night", label_size))
+                        drawn += 1u64
                     }
                 }
                 c += 1u64
