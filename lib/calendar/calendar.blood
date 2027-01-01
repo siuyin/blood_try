@@ -263,6 +263,20 @@ pub fn pdf_document(pages: Vec<str>, page_w: f32, page_h: f32) -> str {
     std.text.join(parts, "")
 }
 
+/// Draw one vertical medicine-reminder slot: a small square checkbox with its
+/// full name label to the right, stacked below the day number.
+/// Returns the PDF content-stream fragment for the slot.
+fn reminder_slot(bx: f32, by: f32, size: f32, label: str, label_size: f32) -> str {
+    let parts: Vec<str> = Vec.new()
+    parts.push(pdf_line(bx, by, bx + size, by))
+    parts.push(pdf_line(bx + size, by, bx + size, by + size))
+    parts.push(pdf_line(bx + size, by + size, bx, by + size))
+    parts.push(pdf_line(bx, by + size, bx, by))
+    // Label to the right of the checkbox, baseline vertically centered on the box.
+    parts.push(pdf_text(bx + size + 2.0, by + size / 2.0, label, "F1", label_size))
+    std.text.join(parts, "")
+}
+
 // === Layout: single month panel (reference style) ===
 
 /// Render a single month panel with the reference layout:
@@ -371,11 +385,17 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     }
     parts.push(pdf_set_gray(0.0))
 
-    // ---- Morning/Afternoon/Night checkboxes - draw one small square per enabled time slot per day
-    // Each checkbox is a small square outline (~6pt) at bottom-left of each day cell, with label letter.
+    // ---- Medicine reminders: Morning / Afternoon / Night stacked vertically ----
+    // One column of slots on the left side of each day cell, below the day number.
+    // Day-number baseline sits at cell_top - 21s; the first slot label baseline is at
+    // cell_top - 27s so digits clear it, and slots pitch by 13s. The lowest slot ends
+    // ~8s above the band row in 6-week months, so it never collides with the calendar's
+    // bottom border (grid_bottom). Everything scales with `s`.
     if opts.morning || opts.afternoon || opts.night {
         let checkbox_size: f32 = 6.0 * s
-        let checkbox_label_offset: f32 = 8.0 * s  // gap between square and label text
+        let label_size: f32 = 7.0 * s
+        let slot_pitch: f32 = 13.0 * s
+        let first_label_baseline: f32 = 27.0 * s  // below day-number baseline (cell_top - 21s)
 
         let r = 0u64
         while r < week_rows {
@@ -384,36 +404,22 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
                 let day: u8 = mv.grid[r][c]
                 if day != 0u8 {
                     let cell_x: f32 = grid_left + c.to_f32() * cell_w
-                    let cell_y: f32 = (grid_top - r.to_f32() * row_h) - 28.0 * s  // below day number baseline
-                    // Morning checkbox (M)
+                    let cell_top: f32 = grid_top - r.to_f32() * row_h
+                    let bx: f32 = cell_x + 2.0 * s
+                    // Slot 0: Morning
                     if opts.morning {
-                        let bx: f32 = cell_x + 2.0 * s
-                        let by: f32 = cell_y
-                        parts.push(pdf_line(bx, by, bx + checkbox_size, by))
-                        parts.push(pdf_line(bx + checkbox_size, by, bx + checkbox_size, by + checkbox_size))
-                        parts.push(pdf_line(bx + checkbox_size, by + checkbox_size, bx, by + checkbox_size))
-                        parts.push(pdf_line(bx, by + checkbox_size, bx, by))
-                        parts.push(pdf_text(bx + checkbox_label_offset, by + 2.0 * s, "M", "F1", 8.0 * s))
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 0.0 - 3.0 * s
+                        parts.push(reminder_slot(bx, by, checkbox_size, "Morning", label_size))
                     }
-                    // Afternoon checkbox (A)
+                    // Slot 1: Afternoon
                     if opts.afternoon {
-                        let bx: f32 = cell_x + cell_w / 2.0 + 1.0 * s
-                        let by: f32 = cell_y
-                        parts.push(pdf_line(bx, by, bx + checkbox_size, by))
-                        parts.push(pdf_line(bx + checkbox_size, by, bx + checkbox_size, by + checkbox_size))
-                        parts.push(pdf_line(bx + checkbox_size, by + checkbox_size, bx, by + checkbox_size))
-                        parts.push(pdf_line(bx, by + checkbox_size, bx, by))
-                        parts.push(pdf_text(bx + checkbox_label_offset, by + 2.0 * s, "A", "F1", 8.0 * s))
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 1.0 - 3.0 * s
+                        parts.push(reminder_slot(bx, by, checkbox_size, "Afternoon", label_size))
                     }
-                    // Night checkbox (N)
+                    // Slot 2: Night
                     if opts.night {
-                        let bx: f32 = cell_x + cell_w - checkbox_size - checkbox_label_offset + 2.0 * s
-                        let by: f32 = cell_y
-                        parts.push(pdf_line(bx, by, bx + checkbox_size, by))
-                        parts.push(pdf_line(bx + checkbox_size, by, bx + checkbox_size, by + checkbox_size))
-                        parts.push(pdf_line(bx + checkbox_size, by + checkbox_size, bx, by + checkbox_size))
-                        parts.push(pdf_line(bx, by + checkbox_size, bx, by))
-                        parts.push(pdf_text(bx + checkbox_label_offset, by + 2.0 * s, "N", "F1", 8.0 * s))
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 2.0 - 3.0 * s
+                        parts.push(reminder_slot(bx, by, checkbox_size, "Night", label_size))
                     }
                 }
                 c += 1u64

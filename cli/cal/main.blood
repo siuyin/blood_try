@@ -2,7 +2,7 @@ namespace cal
 
 /// CLI help text.
 fn help_text() -> str {
-    let s: str = "Usage: cal [OPTIONS] [MONTH] [YEAR]\n\nGenerate a calendar PDF.\n\nArguments:\n  MONTH YEAR   Render one month (MONTH 1-12)\n  YEAR         Render a whole year\n\nOptions:\n  -y, --year YEAR   Render a whole year\n  --color         Weekends in red\n  --bw            Weekends in gray (default)\n  -o FILE         Output PDF path (default: cal.pdf)\n  -bk, --booklet    Render a booklet (12 months, or with -4/-8)\n  -4              Render 4 months starting at MONTH/YEAR\n  -8              Render 8 months starting at MONTH/YEAR\n  -mn, --morning    Render morning checkboxes (M) on each day\n  -af, --afternoon  Render afternoon checkboxes (A) on each day\n  -nt, --night      Render night checkboxes (N) on each day\n  -h, --help      Show this help and exit\n"
+    let s: str = "Usage: cal [OPTIONS] [MONTH] [YEAR]\n\nGenerate a calendar PDF.\n\nArguments:\n  MONTH YEAR   Render one month (MONTH 1-12)\n  YEAR         Render a whole year\n\nOptions:\n  -y, --year YEAR   Render a whole year\n  --color         Weekends in red\n  --bw            Weekends in gray (default)\n  -o FILE         Output PDF path (default: cal.pdf)\n  -bk, --booklet    Render a booklet (12 months, or with -4/-8)\n  -4              Render 4 months starting at MONTH/YEAR\n  -8              Render 8 months starting at MONTH/YEAR\n  -mn, --morning    Render morning checkboxes (Morning) on each day\n  -af, --afternoon  Render afternoon checkboxes (Afternoon) on each day\n  -nt, --night      Render night checkboxes (Night) on each day\n  -h, --help      Show this help and exit\n"
     s
 }
 
