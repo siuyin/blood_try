@@ -5,7 +5,7 @@ fn body_text(res: http.Response) -> str {
     try {
         std.bytes.to_str(http.Body.as_bytes(res.body))?
     } catch {
-        _ => ""
+        std.Malformed => "<unable to read body>"
     }
 }
 
@@ -74,7 +74,7 @@ test "POST to a GET-only route returns 405" {
 
 test "port_from_env defaults to 8080 when PORT is unset" {
     provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
-        let port: u16 = try { port_from_env()? } catch { _ => 0u16 }
+        let port: u16 = try { port_from_env()? } catch { std.sys.IoError => 0u16 }
         assert port == 8080u16
     }
 }
@@ -82,7 +82,7 @@ test "port_from_env defaults to 8080 when PORT is unset" {
 test "port_from_env honors PORT" {
     provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
         std.sys.Env.Test.set("PORT", "9090")
-        let port: u16 = try { port_from_env()? } catch { _ => 0u16 }
+        let port: u16 = try { port_from_env()? } catch { std.sys.IoError => 0u16 }
         assert port == 9090u16
     }
 }

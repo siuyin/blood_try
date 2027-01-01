@@ -10,7 +10,7 @@ pub fn parse_offset(s: str) -> Option<i64> {
     try {
         .Some(std.num.parse_i64(s)?)
     } catch {
-        _ => .None,
+        std.Malformed | std.Overflow => .None
     }
 }
 
@@ -34,7 +34,7 @@ pub fn parse_month(s: str) -> Option<MonthView> {
         let d: std.time.Date = std.time.date(year, m, std.time.Day(1u8))?
         month_view(d)
     } catch {
-        _ => .None
+        std.Malformed | std.Overflow => .None
     }
 }
 
@@ -94,7 +94,7 @@ pub fn next_month(mv: MonthView) -> Option<MonthView> {
         let d: std.time.Date = std.time.date(y, std.time.Month(m.to_u8()), std.time.Day(1u8))?
         month_view(d)
     } catch {
-        _ => .None
+        std.Malformed => .None
     }
 }
 
@@ -106,9 +106,9 @@ pub struct MonthView {
     pub leading: u64,
     pub days: u8,
 }
+@derive(std.Eq, Copy)
 
 /// One cell of a month calendar grid.
-@derive(std.Eq)
 pub struct DayCell {
     pub day: std.time.Day,
     pub is_today: bool,

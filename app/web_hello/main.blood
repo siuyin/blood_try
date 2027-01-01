@@ -68,7 +68,7 @@ fn port_from_env() -> u16 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.I
     let port: u16 = try {
         std.num.parse_u16(s)?
     } catch {
-        _ => 0u16
+        std.Malformed | std.Overflow => 0u16
     }
     if port == 0u16 {
         std.sys.Stdio.eprintln("error: PORT must be 1-65535, got: ${s}")

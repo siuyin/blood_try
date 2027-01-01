@@ -12,7 +12,7 @@ fn body_text(res: http.Response) -> str {
     try {
         std.bytes.to_str(http.Body.as_bytes(res.body))?
     } catch {
-        _ => ""
+        std.Malformed => "<unable to read body>"
     }
 }
 
