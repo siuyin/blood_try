@@ -191,7 +191,7 @@ test "render_month_panel has prev_next mini-calendars" {
 
 test "render_year_view four_pages_three_panels_each" {
     let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
-    let pdf: str = render_year_view(2027, opts)?
+    let pdf: str = render_year_view(2027, std.time.Month(1u8), opts)?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
     // Multi-page document: count /Type /Page occurrences, subtract 1 for Catalog's /Type /Pages
@@ -218,7 +218,7 @@ test "render_year_view four_pages_three_panels_each" {
 
 test "render_year_view prev_next mini_calendars" {
     let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
-    let pdf: str = render_year_view(2027, opts)?
+    let pdf: str = render_year_view(2027, std.time.Month(1u8), opts)?
     // February panel: prev Jan 2027, next Mar 2027 (already checked above)
     assert pdf.contains("January 2027")
     assert pdf.contains("March 2027")
@@ -227,7 +227,7 @@ test "render_year_view prev_next mini_calendars" {
 
 test "render_year_view top-down ordering" {
     let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
-    let pdf: str = render_year_view(2027, opts)?
+    let pdf: str = render_year_view(2027, std.time.Month(1u8), opts)?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
     // January must appear before February on the same page (top-down)
@@ -239,6 +239,24 @@ test "render_year_view top-down ordering" {
     let mars_pos2: u64 = pdf.find("March 2027")?
     let apr_pos2: u64 = pdf.find("April 2027")?
     assert mars_pos2 < apr_pos2
+}
+
+test "render_year_view starts at selected month wraps to next year" {
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
+    // Start at June 2027: should render Jun–Dec 2027, then Jan–May 2028
+    let pdf: str = render_year_view(2027, std.time.Month(6u8), opts)?
+    assert pdf.starts_with("%PDF-1.4")
+    assert pdf.contains("%%EOF")
+    assert pdf.contains("June 2027")
+    assert pdf.contains("December 2027")
+    assert pdf.contains("January 2028")
+    assert pdf.contains("May 2028")
+    // Should NOT contain January 2027 or February 2027
+    assert !pdf.contains("January 2027")
+    assert !pdf.contains("February 2027")
+    // A4 portrait mediabox
+    assert pdf.contains("595")
+    assert pdf.contains("842")
 }
 
 test "render_year_view stacked_panel_y helper" {

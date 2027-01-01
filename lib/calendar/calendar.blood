@@ -542,9 +542,11 @@ pub fn render_mini_calendar(mv: MonthView, opts: RenderOptions, x: f32, y_top: f
 
 /// Render a full year: A4 portrait, 2 month panels stacked vertically per page (6 pages total).
 /// Each panel uses the full reference layout including mini-calendars.
+/// The year starts at `start_month` and wraps into the next year as needed,
+/// so e.g. start_month=June renders Jun–Dec then Jan–May of the following year.
 /// Switching from 3 panels/page (4 pages) to 2 panels/page gives larger rendering
 /// scale and avoids the squashed look from the earlier image.
-pub fn render_year_view(year: i32, opts: RenderOptions) -> str fails { std.Malformed } {
+pub fn render_year_view(year: i32, start_month: std.time.Month, opts: RenderOptions) -> str fails { std.Malformed } {
     let page_w: f32 = 595.0
     let page_h: f32 = 842.0
 
@@ -562,12 +564,12 @@ pub fn render_year_view(year: i32, opts: RenderOptions) -> str fails { std.Malfo
         let page_parts: Vec<str> = Vec.new()
         let panel_i: u64 = 0
         while panel_i < 2u64 {
-            let mi: u64 = page * 2u64 + panel_i  // month index for this panel
-            let month_num: u8 = (mi + 1u64).to_u8()  // months are 1-based
+            let offset: u64 = page * 2u64 + panel_i  // month index for this panel
+            let mv: MonthView = month_view_at(year, start_month.to_u64().to_u8(), offset)?
             // Panel position: symmetric vertical placement with margin/gap
             let panel_x: f32 = 30.0
             let panel_y: f32 = 40.0 + (1.0 - panel_i.to_f32()) * (panel_h + 20.0)  // 20pt gap between panels; panel_i=0 at top
-            page_parts.push(render_month_panel(year, std.time.Month(month_num), opts, panel_w, panel_h, panel_x, panel_y, scale)?)
+            page_parts.push(render_month_panel(mv.year, mv.month, opts, panel_w, panel_h, panel_x, panel_y, scale)?)
             panel_i += 1u64
         }
         pages.push(std.text.join(page_parts, ""))

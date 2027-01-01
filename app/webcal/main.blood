@@ -194,13 +194,13 @@ fn handle_generate_pdf(req: http.Request) -> http.Response needs { std.sys.Clock
     } else if booklet && what == "eight-months" {
         calendar.render_month_booklet(year, month, 8u64, ropts)?
     } else if booklet {
-        calendar.render_year_booklet(year, ropts)?
+        calendar.render_month_booklet(year, month, 12u64, ropts)?
     } else if what == "four-months" {
         calendar.render_months_view(year, month, 4u64, ropts)?
     } else if what == "eight-months" {
         calendar.render_months_view(year, month, 8u64, ropts)?
     } else if what == "whole-year" {
-        calendar.render_year_view(year, ropts)?
+        calendar.render_year_view(year, std.time.Month(month), ropts)?
     } else {
         let panel: str = calendar.render_month_panel(
             year,
