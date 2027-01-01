@@ -273,8 +273,8 @@ fn reminder_slot(bx: f32, by: f32, size: f32, label: str, label_size: f32) -> st
     parts.push(pdf_line(bx + size, by + size, bx, by + size))
     parts.push(pdf_line(bx, by + size, bx, by))
     // Label to the right of the checkbox, baseline vertically centered on the box
-    // then nudged 1pt down so it sits better with the square.
-    parts.push(pdf_text(bx + size + 2.0, by + size / 2.0 - 1.0, label, "F1", label_size))
+    // then nudged 2pt down so it sits better with the square.
+    parts.push(pdf_text(bx + size + 2.0, by + size / 2.0 - 2.0, label, "F1", label_size))
     std.text.join(parts, "")
 }
 
@@ -395,7 +395,7 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     // border (grid_bottom). Everything scales with `s`.
     if opts.morning || opts.afternoon || opts.night {
         let checkbox_size: f32 = 6.0 * s
-        let label_size: f32 = 8.0 * s
+        let label_size: f32 = 9.0 * s
         let slot_pitch: f32 = 13.0 * s
         let first_label_baseline: f32 = 27.0 * s  // below day-number baseline (cell_top - 21s)
 
