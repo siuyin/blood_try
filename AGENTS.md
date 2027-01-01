@@ -25,3 +25,9 @@ Read the Blood skill for conventions: @skill:blood (skills/blood/SKILL.md).
 
 When working with Blood source files, backup files with `.bak` extension may be created.
 Remove them when no longer needed to keep the workspace clean.
+
+
+## Lint
+
+Run `blood lint` to check for code quality issues. All changes must pass `blood lint` with zero warnings and zero advisories before submission. If warnings appear, fix them per the lint diagnostics, or note them as known issues in the submission.
+

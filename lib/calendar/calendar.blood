@@ -110,6 +110,9 @@ pub fn next_month(mv: MonthView) -> MonthView {
 @derive(Copy)
 pub struct RenderOptions {
     pub color: bool  // true = color (weekends red), false = bw (weekends gray)
+    pub morning: bool
+    pub afternoon: bool
+    pub night: bool
 }
 
 // === PDF primitives ===

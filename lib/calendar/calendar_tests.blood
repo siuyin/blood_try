@@ -121,7 +121,7 @@ test "pdf_set_gray produces g operator" {
 }
 
 test "render_month_panel landscape mediabox" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.starts_with("BT")
     assert pdf.contains("/F1")
@@ -133,14 +133,14 @@ test "render_month_panel landscape mediabox" {
 }
 
 test "render_month_panel contains month title" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.contains("February 2027")
     assert pdf.contains("F1")
 }
 
 test "render_month_panel contains full weekday names" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.contains("Sunday")
     assert pdf.contains("Monday")
@@ -152,7 +152,7 @@ test "render_month_panel contains full weekday names" {
 }
 
 test "render_month_panel contains grid line operators" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.contains("m")
     assert pdf.contains("l")
@@ -160,7 +160,7 @@ test "render_month_panel contains grid line operators" {
 }
 
 test "render_month_panel day numbers use bold serif" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.contains("F1")
     // Day numbers should appear in the content stream
@@ -169,21 +169,21 @@ test "render_month_panel day numbers use bold serif" {
 }
 
 test "render_month_panel weekend gray in bw mode" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // Gray weekend fill/color operator (0.6 g) should appear
     assert pdf.contains("0.6 g")
 }
 
 test "render_month_panel weekend red in color mode" {
-    let opts: RenderOptions = RenderOptions { color: true }
+    let opts: RenderOptions = RenderOptions { color: true, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // Red weekend color operator (1.0 0.0 0.0 rg) should appear
     assert pdf.contains("1.0 0.0 0.0 rg")
 }
 
 test "render_month_panel has prev_next mini-calendars" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // February 2027 -> prev January 2027, next March 2027
     assert pdf.contains("January 2027")
@@ -191,7 +191,7 @@ test "render_month_panel has prev_next mini-calendars" {
 }
 
 test "render_year_view four_pages_three_panels_each" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_year_view(2027, opts)?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
@@ -218,7 +218,7 @@ test "render_year_view four_pages_three_panels_each" {
 }
 
 test "render_year_view prev_next mini_calendars" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_year_view(2027, opts)?
     // February panel: prev Jan 2027, next Mar 2027 (already checked above)
     assert pdf.contains("January 2027")
@@ -227,7 +227,7 @@ test "render_year_view prev_next mini_calendars" {
 
 
 test "render_year_view top-down ordering" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_year_view(2027, opts)?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
@@ -255,7 +255,7 @@ test "render_year_view stacked_panel_y helper" {
 // --- New layout tests matching the February 2027 reference ---
 
 test "render_month_panel weekday headers use regular serif F2" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // Weekday headers use Times-Roman (F2), not the bold title/day font (F1)
     assert pdf.contains("/F2")
@@ -265,7 +265,7 @@ test "render_month_panel weekday headers use regular serif F2" {
 }
 
 test "render_month_panel grid has integrated bottom band row" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // February 2027: 5 week rows + 1 bottom band row.
     // Prev/next mini-calendar titles appear inside the band.
@@ -274,7 +274,7 @@ test "render_month_panel grid has integrated bottom band row" {
 }
 
 test "render_month_panel mini-calendars are bordered" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // Mini-calendars drawn as bordered boxes (rect operator) inside band cells.
     // ET marks end of content stream; bordered mini-calendars produce rect operators.
@@ -288,7 +288,7 @@ test "render_month_panel mini-calendars are bordered" {
 }
 
 test "render_month_panel mini-calendar weekday initials" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // Reference mini layout has no weekday initials row.
     assert pdf.contains("F2")
@@ -306,7 +306,7 @@ test "render_month_panel mini-calendar weekday initials" {
 
 test "render_month_panel six-week month still fits band row" {
     // Jan 2027 has 6 weeks + 1 band row = 7 rows; grid + minis must still render
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 1, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.contains("January 2027")
     assert pdf.contains("December 2026")  // prev month
@@ -315,13 +315,13 @@ test "render_month_panel six-week month still fits band row" {
 }
 
 test "render_month_panel weekend day numbers red in color mode" {
-    let opts: RenderOptions = RenderOptions { color: true }
+    let opts: RenderOptions = RenderOptions { color: true, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.contains("1.0 0.0 0.0 rg")
 }
 
 test "render_year_booklet six_a4_pages_with_all_months" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_year_booklet(2027, opts)?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
@@ -343,14 +343,14 @@ test "render_year_booklet six_a4_pages_with_all_months" {
 }
 
 test "render_year_booklet has_three_rotated_sides" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_year_booklet(2027, opts)?
     let rot: u64 = pdf.count("-1 0 0 -1 595.276 841.89 cm")
     assert rot == 3u64
 }
 
 test "render_month_booklet four_months_cross_year" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_booklet(2027, 11u8, 4u64, opts)?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
@@ -365,7 +365,7 @@ test "render_month_booklet four_months_cross_year" {
 }
 
 test "render_month_booklet eight_months" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_booklet(2027, 1u8, 8u64, opts)?
     let page_count: u64 = pdf.count("/Type /Page") - 1u64
     assert page_count == 4u64
@@ -376,7 +376,7 @@ test "render_month_booklet eight_months" {
 }
 
 test "render_months_view four_months_cross_year" {
-    let opts: RenderOptions = RenderOptions { color: false }
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_months_view(2027, 11u8, 4u64, opts)?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")

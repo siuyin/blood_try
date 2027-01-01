@@ -15,6 +15,9 @@ struct Args {
     year_view: bool
     booklet: bool
     months: u64
+    morning: bool
+    afternoon: bool
+    night: bool
 }
 
 /// Parse command-line arguments into an Args struct using the current date as defaults.
@@ -31,6 +34,9 @@ fn parse_args_with_default(args_raw: Vec<str>, def_month: u8, def_year: i32) -> 
     let mut_year: i32 = def_year
     let mut_color: bool = false  // bw default
     let mut_out: str = "cal.pdf"
+    let mut_morning: bool = false
+    let mut_afternoon: bool = false
+    let mut_night: bool = false
     let mut_year_view: bool = false
     let mut_booklet: bool = false
     let mut_months: u64 = 0u64
@@ -51,7 +57,7 @@ fn parse_args_with_default(args_raw: Vec<str>, def_month: u8, def_year: i32) -> 
             i += 1u64
             if i < args_raw.len() {
                 let next: str = args_raw[i]
-                let is_opt: bool = next == "-o" || next == "--color" || next == "--bw" || next == "-y" || next == "--year" || next == "-h" || next == "--help" || next == "-bk" || next == "--booklet" || next == "-4" || next == "-8"
+                let is_opt: bool = next == "-o" || next == "--color" || next == "--bw" || next == "-y" || next == "--year" || next == "-h" || next == "--help" || next == "-bk" || next == "--booklet" || next == "-4" || next == "-8" || next == "-mn" || next == "--morning" || next == "-af" || next == "--afternoon" || next == "-nt" || next == "--night"
                 if !is_opt {
                     mut_year = std.num.parse_i32(next)?
                     i += 1u64
@@ -65,6 +71,15 @@ fn parse_args_with_default(args_raw: Vec<str>, def_month: u8, def_year: i32) -> 
             i += 1u64
         } else if a == "-8" {
             mut_months = 8u64
+            i += 1u64
+        } else if a == "-mn" || a == "--morning" {
+            mut_morning = true
+            i += 1u64
+        } else if a == "-af" || a == "--afternoon" {
+            mut_afternoon = true
+            i += 1u64
+        } else if a == "-nt" || a == "--night" {
+            mut_night = true
             i += 1u64
         } else if a == "-h" || a == "--help" {
             i += 1u64
@@ -91,7 +106,7 @@ fn parse_args_with_default(args_raw: Vec<str>, def_month: u8, def_year: i32) -> 
         mut_month = 1u8
     }
 
-    Args { month: mut_month, year: mut_year, color: mut_color, out_path: mut_out, year_view: mut_year_view, booklet: mut_booklet, months: mut_months }
+    Args { month: mut_month, year: mut_year, color: mut_color, out_path: mut_out, year_view: mut_year_view, booklet: mut_booklet, months: mut_months, morning: mut_morning, afternoon: mut_afternoon, night: mut_night }
 }
 
 /// Main entry point.
@@ -112,20 +127,20 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     let parsed: Args = parse_args(args_raw)?
 
     if parsed.booklet && parsed.months > 0u64 {
-        let pdf: str = calendar.render_month_booklet(parsed.year, parsed.month, parsed.months, calendar.RenderOptions { color: parsed.color })?
+        let pdf: str = calendar.render_month_booklet(parsed.year, parsed.month, parsed.months, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night })?
         std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
     } else if parsed.booklet {
-        let pdf: str = calendar.render_year_booklet(parsed.year, calendar.RenderOptions { color: parsed.color })?
+        let pdf: str = calendar.render_year_booklet(parsed.year, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night })?
         std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
     } else if parsed.months > 0u64 {
-        let pdf: str = calendar.render_months_view(parsed.year, parsed.month, parsed.months, calendar.RenderOptions { color: parsed.color })?
+        let pdf: str = calendar.render_months_view(parsed.year, parsed.month, parsed.months, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night })?
         std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
     } else if parsed.year_view {
-        let pdf: str = calendar.render_year_view(parsed.year, calendar.RenderOptions { color: parsed.color })?
+        let pdf: str = calendar.render_year_view(parsed.year, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night })?
         std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
     } else {
         let m: std.time.Month = std.time.Month(parsed.month)
-        let panel: str = calendar.render_month_panel(parsed.year, m, calendar.RenderOptions { color: parsed.color }, 792.0, 540.0, 0.0, 0.0, 1.0)?
+        let panel: str = calendar.render_month_panel(parsed.year, m, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night }, 792.0, 540.0, 0.0, 0.0, 1.0)?
         let pages: Vec<str> = Vec.new()
         pages.push(panel)
         let pdf: str = calendar.pdf_document(pages, 792.0, 540.0)
@@ -164,7 +179,7 @@ test "cal help_text" {
 }
 
 test "cal build_pdf_single" {
-    let panel: str = calendar.render_month_panel(2024, 1, calendar.RenderOptions { color: true }, 792.0, 540.0, 0.0, 0.0, 1.0)?
+    let panel: str = calendar.render_month_panel(2024, 1, calendar.RenderOptions { color: true, morning: false, afternoon: false, night: false }, 792.0, 540.0, 0.0, 0.0, 1.0)?
     let pages: Vec<str> = Vec.new()
     pages.push(panel)
     let pdf: str = calendar.pdf_document(pages, 792.0, 540.0)
@@ -173,7 +188,7 @@ test "cal build_pdf_single" {
 }
 
 test "cal build_pdf_year" {
-    let pdf: str = calendar.render_year_view(2024, calendar.RenderOptions { color: true })?
+    let pdf: str = calendar.render_year_view(2024, calendar.RenderOptions { color: true, morning: false, afternoon: false, night: false })?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
 }
