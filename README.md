@@ -128,4 +128,41 @@ curl -sD - http://127.0.0.1:8080/nope   # 404
 - Entry is `<package_name>.main` (e.g. `hello.main` for `cli/hello/`); package name == folder name.
 - `scratch/` is not a workspace member; run with `blood run scratch/try.blood -- args`.
 
+## cal — Calendar PDF CLI
+
+`cli/cal` generates calendar PDFs with single-month, full-year (`-y`/year), 4-month (`-4`), 8-month (`-8`), and 12-month booklet (`-bk`) views.
+
+```sh
+# Single month: cal [MONTH] [YEAR]  (defaults to current month/year)
+./cal 11 2027                # November 2027
+./cal                        # current month/year
+
+# Whole year: -y [YEAR] or just the year argument
+./cal -y 2027                # 12 months, 6 A4 pages
+./cal 2027                   # same as -y 2027
+
+# Month ranges: -4 / -8 starting at MONTH/YEAR
+./cal -4 2027                # Jan–Apr 2027, 2 pages
+./cal -4 11 2027             # Nov 2027–Feb 2028 (cross-year)
+./cal -8 3 2027              # Mar–Oct 2027, 4 pages
+
+# Booklet: -bk (12-month, 6 A4 sides, imposed for duplex folding)
+./cal -bk 2027               # 12-month booklet, 6 A4 sides
+./cal -bk                    # current year booklet
+
+# Booklet with month ranges
+./cal -bk -4 11 2027         # Nov 2027–Feb 2028 booklet, 2 sides
+./cal -bk -8 3 2027          # Mar–Oct 2027 booklet, 4 sides
+
+# Output to file
+./cal -y 2027 -o cal-2027.pdf
+
+# Help
+./cal -h, --help
+```
+
+All views render months top-down (January above February, etc.). Booklet mode uses imposed page ordering for duplex folding, matching `cal2023-book.pdf`.
+
+Build with `make cal` (static musl binary at repo root).
+
 See `AGENTS.md` and the Blood skill (`@skill:blood`) for more.
