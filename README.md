@@ -165,4 +165,30 @@ All views render months top-down (January above February, etc.). Booklet mode us
 
 Build with `make cal` (static musl binary at repo root).
 
+## Docker
+
+Build and run `cal` in a distroless static image:
+
+```sh
+# Build the image (tagged siuyin/bcal)
+docker build -t siuyin/bcal -f cli/cal/Dockerfile .
+
+# Run cal as your host user 
+```
+docker run --rm --user "$UID" -v "$PWD:/out" -w /out siuyin/bcal 11 2027
+
+```sh
+docker run --rm siuyin/bcal -h
+```
+
+The image is based on `gcr.io/distroless/static-debian13:nonroot` and runs as the
+nonroot user (UID 65532). The `cal` binary is statically linked (musl), so it needs
+no shell or libc inside the image.
+
+When mounting a host directory for output, run as the current host user so the
+container can write to the mount. Without `--user`, the container runs as distroless
+`nonroot` (UID 65532), which cannot write to host-owned directories and will fail
+with `std.sys.IoError`. Without a volume mount, output is written inside the
+container and lost when it exits.
+
 See `AGENTS.md` and the Blood skill (`@skill:blood`) for more.

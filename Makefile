@@ -1,4 +1,4 @@
-.PHONY: gen-assets check test web-hello datecalc cal clean
+.PHONY: gen-assets check test web-hello datecalc cal cal-docker clean
 
 # Regenerate committed assets_gen.blood for every app that has an assets/ directory.
 gen-assets:
@@ -19,6 +19,10 @@ datecalc: gen-assets
 
 cal:
 	blood build --release cal.main --target x86_64-unknown-linux-musl -o cal
+
+# Build the siuyin/bcal docker image using the static cal binary
+cal-docker: cal
+	docker build -t siuyin/bcal -f cli/cal/Dockerfile .
 
 # Remove build artifacts (gitignored binaries and caches).
 clean:

@@ -1,0 +1,11 @@
+.git/
+*.bak
+.blood/
+build/
+target/
+*.pdf
+out/
+dist/
+web_hello
+datecalc
+hello
