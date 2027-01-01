@@ -25,6 +25,7 @@ test "GET / serves embedded HTML with text/html content type" {
         assert std.text.contains(body, "<!DOCTYPE html>")
         assert std.text.contains(body, "<title>WebCal - Calendar Generator</title>")
         assert std.text.contains(body, "<link rel=\"stylesheet\" href=\"/style.css\">")
+        assert std.text.contains(body, "<script src=\"/script.js\"></script>")
         assert std.text.contains(body, "Generate PDF")
         assert std.text.contains(body, "What to generate")
         assert std.text.contains(body, "When")
@@ -46,6 +47,17 @@ test "GET /style.css serves embedded custom CSS with Open Props tokens" {
         assert std.text.contains(body, "prefers-color-scheme")
         assert std.text.contains(body, "--section-bg")
         assert std.text.contains(body, "--calc-bg")
+    }
+}
+
+test "GET /script.js serves embedded JavaScript" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/script.js")
+        assert res.status == 200u16
+        assert res.content_type == "text/javascript; charset=utf-8"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "updateBooklet")
+        assert std.text.contains(body, "one-month")
     }
 }
 
@@ -75,7 +87,7 @@ test "GET /generate-pdf with specific month/year returns PDF" {
 
 test "GET /generate-pdf with whole-year returns PDF" {
     provide { FixedClock, WebApp } {
-        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?generate=whole-year&year=2025")
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?what=whole-year&year=2025")
         assert res.status == 200u16
         assert res.content_type == "application/pdf"
         let body: str = body_text(res)
@@ -95,7 +107,7 @@ test "GET /generate-pdf with color=true returns PDF" {
 
 test "GET /generate-pdf with months=4 returns 4-month PDF" {
     provide { FixedClock, WebApp } {
-        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?months=4&month=1&year=2025")
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?what=four-months&month=1&year=2025")
         assert res.status == 200u16
         assert res.content_type == "application/pdf"
         let body: str = body_text(res)
@@ -193,7 +205,7 @@ test "webcal-parse-bool" {
     assert parse_bool("") == false
 }
 
-test "webcal-render-page-structure" {
+test "webcal-render-form-structure" {
     let today: std.time.Date = std.time.date(2025, 3, 15)?
     let opts: GenerateOptions = GenerateOptions {
         what: "one-month",
@@ -205,25 +217,46 @@ test "webcal-render-page-structure" {
         reminders_night: false,
         booklet: false,
     }
-    let page: str = render_page(today, opts)
+    let form: str = render_form(today, opts)
+    assert form.contains("<form")
+    assert form.contains("action=\"/generate-pdf\"")
+    assert form.contains("What to generate")
+    assert form.contains("When")
+    assert form.contains("How it looks")
+    assert form.contains("Reminders")
+    assert form.contains("Layout")
+    assert form.contains("One month")
+    assert form.contains("Whole year")
+    assert form.contains("4 months")
+    assert form.contains("8 months")
+    assert form.contains("Show weekends in color")
+    assert form.contains("Black and white")
+    assert form.contains("Morning")
+    assert form.contains("Afternoon")
+    assert form.contains("Night")
+    assert form.contains("Print as booklet")
+}
+
+test "webcal-handle-index-uses-template" {
+    let today: std.time.Date = std.time.date(2025, 3, 15)?
+    let opts: GenerateOptions = GenerateOptions {
+        what: "one-month",
+        month: 3u8,
+        year: 2025i32,
+        color_weekends: false,
+        reminders_morning: false,
+        reminders_afternoon: false,
+        reminders_night: false,
+        booklet: false,
+    }
+    let form: str = render_form(today, opts)
+    let template: str = find_asset("/page.html") ?? ""
+    assert template.contains("{{FORM_CONTENT}}")
+    let page: str = std.text.replace(template, "{{FORM_CONTENT}}", form)
     assert page.contains("<!DOCTYPE html>")
     assert page.contains("<title>WebCal - Calendar Generator</title>")
-    assert page.contains("Generate PDF")
-    assert page.contains("What to generate")
-    assert page.contains("When")
-    assert page.contains("How it looks")
-    assert page.contains("Reminders")
-    assert page.contains("Layout")
-    assert page.contains("One month")
-    assert page.contains("Whole year")
-    assert page.contains("Show weekends in color")
-    assert page.contains("Black and white")
-    assert page.contains("Morning")
-    assert page.contains("Afternoon")
-    assert page.contains("Night")
-    assert page.contains("Print as booklet")
-    assert page.contains("<form")
-    assert page.contains("action=\"/generate-pdf\"")
+    assert page.contains("<script src=\"/script.js\"></script>")
+    assert page.contains(form)
     // No redundant calendar preview table
     assert !std.text.contains(page, "<table class=\"calendar\"")
 }

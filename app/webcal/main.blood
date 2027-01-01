@@ -134,7 +134,7 @@ pub struct GenerateOptions {
     pub booklet: bool
 }
 
-/// Handle `GET /`: render the calendar UI page.
+/// Handle `GET /`: render the calendar UI page using the index.html template asset.
 fn handle_index(req: http.Request) -> http.Response needs { std.sys.Clock } {
     let today: std.time.Date = {
         let now: std.time.Timestamp = std.sys.Clock.wall()
@@ -162,7 +162,24 @@ fn handle_index(req: http.Request) -> http.Response needs { std.sys.Clock } {
         booklet: booklet,
     }
 
-    resp(200u16, render_page(today, opts))
+    // Load the HTML template from assets
+    let template: str = find_asset("/page.html") ?? "<form method=\"get\" action=\"/generate-pdf\">{{FORM_CONTENT}}</form>"
+    let form_content: str = render_form(today, opts)
+    let page: str = std.text.replace(template, "{{FORM_CONTENT}}", form_content)
+    resp(200u16, page)
+}
+
+/// Find an asset body by path.
+fn find_asset(path: str) -> Option<str> {
+    let i: u64 = 0
+    while i < ASSETS.len() {
+        let a: EmbeddedAsset = ASSETS[i]
+        if a.path == path {
+            return .Some(a.body.clone())
+        }
+        i += 1
+    }
+    .None
 }
 
 /// Handle `GET /generate-pdf`: generate and download a PDF calendar.
@@ -246,20 +263,11 @@ fn resp(status: u16, body: str) -> http.Response {
     }
 }
 
-/// Render the full calendar page with card-based layout.
-fn render_page(today: std.time.Date, opts: GenerateOptions) -> str {
+/// Render just the form content (cards + generate button) to be injected into index.html.
+fn render_form(today: std.time.Date, opts: GenerateOptions) -> str {
     let mv: datecalc_core.MonthView = datecalc_core.parse_month("${opts.year}-${opts.month}") ?? datecalc_core.default_month_view()
 
     let html: std.text.Builder = std.text.Builder.new()
-    html.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n")
-    html.push_str("  <meta charset=\"utf-8\">\n")
-    html.push_str("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-    html.push_str("  <title>WebCal - Calendar Generator</title>\n")
-    html.push_str("  <link rel=\"stylesheet\" href=\"/style.css\">\n")
-    html.push_str("</head>\n<body>\n")
-    html.push_str("  <main class=\"card\">\n")
-    html.push_str("    <h1>WebCal</h1>\n")
-    html.push_str("    <p class=\"subtitle\">Generate a printable calendar PDF</p>\n")
 
     // Form: everything submits to GET /generate-pdf
     html.push_str("    <form method=\"get\" action=\"/generate-pdf\">\n")
@@ -367,21 +375,6 @@ fn render_page(today: std.time.Date, opts: GenerateOptions) -> str {
     html.push_str("      </section>\n")
 
     html.push_str("    </form>\n")
-    html.push_str("    <script>\n")
-    html.push_str("      function updateBooklet() {\n")
-    html.push_str("        var sel = document.getElementById('what');\n")
-    html.push_str("        var chk = document.getElementById('booklet');\n")
-    html.push_str("        if (sel.value === 'one-month') {\n")
-    html.push_str("          chk.disabled = true;\n")
-    html.push_str("          chk.checked = false;\n")
-    html.push_str("        } else {\n")
-    html.push_str("          chk.disabled = false;\n")
-    html.push_str("        }\n")
-    html.push_str("      }\n")
-    html.push_str("      document.getElementById('what').addEventListener('change', updateBooklet);\n")
-    html.push_str("      updateBooklet();\n")
-    html.push_str("    </script>\n")
-    html.push_str("  </main>\n</body>\n</html>\n")
 
     html.finish()
 }
@@ -404,54 +397,3 @@ fn query_param(req: http.Request, name: str) -> Option<str> {
     .None
 }
 
-test "webcal pad2" {
-    assert pad2(0u64) == "00"
-    assert pad2(9u64) == "09"
-    assert pad2(10u64) == "10"
-    assert pad2(99u64) == "99"
-}
-
-test "webcal parse_bool" {
-    assert parse_bool("1") == true
-    assert parse_bool("true") == true
-    assert parse_bool("0") == false
-    assert parse_bool("false") == false
-    assert parse_bool("") == false
-}
-
-test "webcal render_page structure" {
-    let today: std.time.Date = std.time.date(2025, 3, 15)?
-    let opts: GenerateOptions = GenerateOptions {
-        what: "one-month",
-        month: 3u8,
-        year: 2025i32,
-        color_weekends: false,
-        reminders_morning: false,
-        reminders_afternoon: false,
-        reminders_night: false,
-        booklet: false,
-    }
-    let page: str = render_page(today, opts)
-    assert page.contains("<!DOCTYPE html>")
-    assert page.contains("<title>WebCal - Calendar Generator</title>")
-    assert page.contains("Generate PDF")
-    assert page.contains("What to generate")
-    assert page.contains("When")
-    assert page.contains("How it looks")
-    assert page.contains("Reminders")
-    assert page.contains("Layout")
-    assert page.contains("One month")
-    assert page.contains("Whole year")
-    assert page.contains("4 months")
-    assert page.contains("8 months")
-    assert page.contains("Show weekends in color")
-    assert page.contains("Black and white")
-    assert page.contains("Morning")
-    assert page.contains("Afternoon")
-    assert page.contains("Night")
-    assert page.contains("Print as booklet")
-    assert page.contains("<form")
-    assert page.contains("action=\"/generate-pdf\"")
-    // No redundant calendar preview table
-    assert !std.text.contains(page, "<table class=\"calendar\"")
-}

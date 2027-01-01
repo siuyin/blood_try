@@ -9,7 +9,48 @@ pub struct EmbeddedAsset {
     pub body: str
 }
 
-pub const ASSETS: [EmbeddedAsset; 1] = [
+pub const ASSETS: [EmbeddedAsset; 3] = [
+    EmbeddedAsset {
+        path: "/page.html",
+        content_type: "text/html; charset=utf-8",
+        body: r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebCal - Calendar Generator</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/script.js"></script>
+</head>
+<body>
+  <main class="card">
+    <h1>WebCal</h1>
+    <p class="subtitle">Generate a printable calendar PDF</p>
+    <form method="get" action="/generate-pdf">
+      {{FORM_CONTENT}}
+    </form>
+  </main>
+</body>
+</html>
+"#,
+    },
+    EmbeddedAsset {
+        path: "/script.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: r#"function updateBooklet() {
+  var sel = document.getElementById('what');
+  var chk = document.getElementById('booklet');
+  if (sel.value === 'one-month') {
+    chk.disabled = true;
+    chk.checked = false;
+  } else {
+    chk.disabled = false;
+  }
+}
+document.getElementById('what').addEventListener('change', updateBooklet);
+updateBooklet();
+"#,
+    },
     EmbeddedAsset {
         path: "/style.css",
         content_type: "text/css; charset=utf-8",
