@@ -272,8 +272,9 @@ fn reminder_slot(bx: f32, by: f32, size: f32, label: str, label_size: f32) -> st
     parts.push(pdf_line(bx + size, by, bx + size, by + size))
     parts.push(pdf_line(bx + size, by + size, bx, by + size))
     parts.push(pdf_line(bx, by + size, bx, by))
-    // Label to the right of the checkbox, baseline vertically centered on the box.
-    parts.push(pdf_text(bx + size + 2.0, by + size / 2.0, label, "F1", label_size))
+    // Label to the right of the checkbox, baseline vertically centered on the box
+    // then nudged 1pt down so it sits better with the square.
+    parts.push(pdf_text(bx + size + 2.0, by + size / 2.0 - 1.0, label, "F1", label_size))
     std.text.join(parts, "")
 }
 
@@ -387,13 +388,14 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
 
     // ---- Medicine reminders: Morning / Afternoon / Night stacked vertically ----
     // One column of slots on the left side of each day cell, below the day number.
-    // Day-number baseline sits at cell_top - 21s; the first slot label baseline is at
-    // cell_top - 27s so digits clear it, and slots pitch by 13s. The lowest slot ends
-    // ~8s above the band row in 6-week months, so it never collides with the calendar's
-    // bottom border (grid_bottom). Everything scales with `s`.
+    // Day-number baseline sits at cell_top - 21s; the first (Morning) reminder baseline
+    // is at cell_top - 28s so digits clear it, slots pitch by 13s, and each slot's box
+    // starts ~4s in from the cell's left edge. The lowest (Night) slot ends ~6s above
+    // the band row in 6-week months, so it never collides with the calendar's bottom
+    // border (grid_bottom). Everything scales with `s`.
     if opts.morning || opts.afternoon || opts.night {
         let checkbox_size: f32 = 6.0 * s
-        let label_size: f32 = 7.0 * s
+        let label_size: f32 = 8.0 * s
         let slot_pitch: f32 = 13.0 * s
         let first_label_baseline: f32 = 27.0 * s  // below day-number baseline (cell_top - 21s)
 
@@ -405,20 +407,20 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
                 if day != 0u8 {
                     let cell_x: f32 = grid_left + c.to_f32() * cell_w
                     let cell_top: f32 = grid_top - r.to_f32() * row_h
-                    let bx: f32 = cell_x + 2.0 * s
+                    let bx: f32 = cell_x + 4.0 * s
                     // Slot 0: Morning
                     if opts.morning {
-                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 0.0 - 3.0 * s
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 0.0 - 5.0 * s
                         parts.push(reminder_slot(bx, by, checkbox_size, "Morning", label_size))
                     }
                     // Slot 1: Afternoon
                     if opts.afternoon {
-                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 1.0 - 3.0 * s
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 1.0 - 5.0 * s
                         parts.push(reminder_slot(bx, by, checkbox_size, "Afternoon", label_size))
                     }
                     // Slot 2: Night
                     if opts.night {
-                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 2.0 - 3.0 * s
+                        let by: f32 = cell_top - first_label_baseline - slot_pitch * 2.0 - 5.0 * s
                         parts.push(reminder_slot(bx, by, checkbox_size, "Night", label_size))
                     }
                 }
