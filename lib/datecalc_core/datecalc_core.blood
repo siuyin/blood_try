@@ -19,7 +19,7 @@ pub fn parse_date(s: str) -> Option<std.time.Date> {
     try {
         .Some(std.time.parse_date(s)?)
     } catch {
-        _ => .None,
+        std.Malformed => .None,
     }
 }
 
@@ -79,7 +79,7 @@ pub fn prev_month(mv: MonthView) -> Option<MonthView> {
         let d: std.time.Date = std.time.date(y, std.time.Month(m.to_u8()), std.time.Day(1u8))?
         month_view(d)
     } catch {
-        _ => .None
+        std.Malformed => .None
     }
 }
 
@@ -100,6 +100,7 @@ pub fn next_month(mv: MonthView) -> Option<MonthView> {
 
 /// Sunday-first calendar month view for the month containing `d`.
 /// `.None` only if the date is out of civil range (never for a real `today`).
+@derive(std.Eq, Copy)
 pub struct MonthView {
     pub year: i32,
     pub month: std.time.Month,
@@ -107,8 +108,6 @@ pub struct MonthView {
     pub days: u8,
 }
 @derive(std.Eq, Copy)
-
-/// One cell of a month calendar grid.
 pub struct DayCell {
     pub day: std.time.Day,
     pub is_today: bool,
@@ -162,7 +161,7 @@ pub fn month_view(d: std.time.Date) -> Option<MonthView> {
         let wd: std.time.Weekday = std.time.weekday(first)
         .Some(MonthView { year: year, month: month, leading: weekday_index(wd), days: days })
     } catch {
-        _ => .None
+        std.Malformed => .None
     }
 }
 
