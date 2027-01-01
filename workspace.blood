@@ -3,7 +3,7 @@
 // Adding a new package is just: blood new <category>/<name>
 Workspace {
     members: ["lib/*", "cli/*", "app/*"]
-    toolchain: "0.0.28"
+    toolchain: "0.0.30"
 
     grants: [
         // Grant shared transitive caps needed by common deps (e.g. http).
