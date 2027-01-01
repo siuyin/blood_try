@@ -1,0 +1,8 @@
+Package {
+    name: "cal"
+    version: "0.1.0"
+    entry: "cal.main"
+    deps: [
+        Dep { name: "calendar" }
+    ]
+}

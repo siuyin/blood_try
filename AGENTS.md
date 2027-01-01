@@ -22,3 +22,6 @@ Rules:
 - `scratch/` is gitignored and not a workspace member; use it for std-only scripts.
 
 Read the Blood skill for conventions: @skill:blood (skills/blood/SKILL.md).
+
+When working with Blood source files, backup files with `.bak` extension may be created.
+Remove them when no longer needed to keep the workspace clean.

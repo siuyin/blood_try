@@ -15,13 +15,21 @@ dist/
 *.lib
 *.exp
 
+# Blood backup files
+*.bak
+
 # Throwaway experiments
 scratch/
+
+# Test output images (pdftoppm -r N output)
+*_out-1.png
 
 # Static binaries built at repo root
 /hello
 /web_hello
 /datecalc
+/cal
+/cal.pdf
 
 # Runtime data and logs
 *.db

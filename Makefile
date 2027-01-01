@@ -1,4 +1,4 @@
-.PHONY: gen-assets check test web-hello datecalc clean
+.PHONY: gen-assets check test web-hello datecalc cal clean
 
 # Regenerate committed assets_gen.blood for every app that has an assets/ directory.
 gen-assets:
@@ -17,6 +17,9 @@ web-hello: gen-assets
 datecalc: gen-assets
 	blood build --release datecalc.main --target x86_64-unknown-linux-musl -o datecalc
 
+cal:
+	blood build --release cal.main --target x86_64-unknown-linux-musl -o cal
+
 # Remove build artifacts (gitignored binaries and caches).
 clean:
-	rm -rf hello web_hello datecalc .blood build bin out dist
+	rm -rf hello web_hello datecalc cal .blood build bin out dist

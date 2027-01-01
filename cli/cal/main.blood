@@ -1,0 +1,148 @@
+namespace cal
+
+/// CLI help text.
+fn help_text() -> str {
+    let s: str = "Usage: cal [OPTIONS] [MONTH] [YEAR]\n\nGenerate a calendar PDF.\n\nArguments:\n  MONTH YEAR   Render one month (MONTH 1-12)\n  YEAR         Render a whole year\n\nOptions:\n  -y, --year YEAR   Render a whole year\n  --color         Weekends in red\n  --bw            Weekends in gray (default)\n  -o FILE         Output PDF path (default: cal.pdf)\n  -h, --help      Show this help and exit\n"
+    s
+}
+
+/// Parsed CLI arguments.
+struct Args {
+    month: u8
+    year: i32
+    color: bool
+    out_path: str
+    year_view: bool
+}
+
+/// Parse command-line arguments into an Args struct.
+fn parse_args(args_raw: Vec<str>) -> Args needs { std.sys.Clock } fails { std.Malformed, std.Overflow } {
+    let now: std.time.Timestamp = std.sys.Clock.wall()
+    let now_dt: std.time.DateTime = std.time.utc(now)
+    let mut_month: u8 = now_dt.date.month
+    let mut_year: i32 = now_dt.date.year
+    let mut_color: bool = false  // bw default
+    let mut_out: str = "cal.pdf"
+    let mut_year_view: bool = false
+
+    let i: u64 = 0
+    while i < args_raw.len() {
+        let a: str = args_raw[i]
+        if a == "-o" && i + 1u64 < args_raw.len() {
+            mut_out = args_raw[i + 1u64].clone()
+            i += 2u64
+        } else if a == "--color" {
+            mut_color = true
+            i += 1u64
+        } else if a == "--bw" {
+            mut_color = false
+            i += 1u64
+        } else if a == "-y" || a == "--year" {
+            mut_year_view = true
+            i += 1u64
+            if i < args_raw.len() {
+                let next: str = args_raw[i]
+                let is_opt: bool = next == "-o" || next == "--color" || next == "--bw" || next == "-y" || next == "--year" || next == "-h" || next == "--help"
+                if !is_opt {
+                    mut_year = std.num.parse_i32(next)?
+                    i += 1u64
+                }
+            }
+        } else if a == "-h" || a == "--help" {
+            i += 1u64
+        } else if i + 1u64 < args_raw.len() {
+            let m: u8 = std.num.parse_u8(a)?
+            if m < 1u8 || m > 12u8 { fail std.Malformed { at: 0u64 } }
+            mut_month = m
+            mut_year = std.num.parse_i32(args_raw[i + 1u64])?
+            i += 2u64
+        } else {
+            let n: i32 = std.num.parse_i32(a)?
+            if n >= 1 && n <= 12 {
+                let m: u8 = std.num.parse_u8(a)?
+                mut_month = m
+            } else {
+                mut_year = n
+                mut_year_view = true
+            }
+            i += 1u64
+        }
+    }
+
+    if mut_year_view {
+        mut_month = 1u8
+    }
+
+    Args { month: mut_month, year: mut_year, color: mut_color, out_path: mut_out, year_view: mut_year_view }
+}
+
+/// Main entry point.
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let args_raw: Vec<str> = std.os.args()
+
+    // -h / --help anywhere prints usage and exits before any parsing.
+    let h: u64 = 0
+    while h < args_raw.len() {
+        let a: str = args_raw[h]
+        if a == "-h" || a == "--help" {
+            std.sys.Stdio.write_out(help_text())?
+            return 0u8
+        }
+        h += 1u64
+    }
+
+    let parsed: Args = parse_args(args_raw)?
+
+    if parsed.year_view {
+        let pdf: str = calendar.render_year_view(parsed.year, calendar.RenderOptions { color: parsed.color })?
+        std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
+    } else {
+        let m: std.time.Month = std.time.Month(parsed.month)
+        let panel: str = calendar.render_month_panel(parsed.year, m, calendar.RenderOptions { color: parsed.color }, 792.0, 540.0, 0.0, 0.0, 1.0)?
+        let pages: Vec<str> = Vec.new()
+        pages.push(panel)
+        let pdf: str = calendar.pdf_document(pages, 792.0, 540.0)
+        std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
+    }
+
+    std.sys.Stdio.eprintln("cal: wrote ${parsed.out_path}")
+    0u8
+}
+
+test "cal is_weekend" {
+    assert calendar.is_weekend(.Sun)
+    assert calendar.is_weekend(.Sat)
+    assert !calendar.is_weekend(.Mon)
+}
+
+test "cal month_grid_jan_2024" {
+    let mv: calendar.MonthView = calendar.month_view(2024, 1)?
+    assert mv.grid[0][1] == 1u8
+}
+
+test "cal month_grid_feb_2024_leap" {
+    let mv: calendar.MonthView = calendar.month_view(2024, 2)?
+    assert mv.days == 29u8
+}
+
+test "cal help_text" {
+    let t: str = help_text()
+    assert t.contains("Usage: cal")
+    assert t.contains("--help")
+    assert t.contains("-h")
+}
+
+test "cal build_pdf_single" {
+    let panel: str = calendar.render_month_panel(2024, 1, calendar.RenderOptions { color: true }, 792.0, 540.0, 0.0, 0.0, 1.0)?
+    let pages: Vec<str> = Vec.new()
+    pages.push(panel)
+    let pdf: str = calendar.pdf_document(pages, 792.0, 540.0)
+    assert pdf.starts_with("%PDF-1.4")
+    assert pdf.contains("%%EOF")
+}
+
+test "cal build_pdf_year" {
+    let pdf: str = calendar.render_year_view(2024, calendar.RenderOptions { color: true })?
+    assert pdf.starts_with("%PDF-1.4")
+    assert pdf.contains("%%EOF")
+}

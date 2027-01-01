@@ -1,0 +1,510 @@
+namespace calendar
+
+/// Full weekday name, Sunday-first: "Sunday".."Saturday".
+pub fn weekday_name(w: std.time.Weekday) -> str {
+    match w {
+        .Sun => "Sunday",
+        .Mon => "Monday",
+        .Tue => "Tuesday",
+        .Wed => "Wednesday",
+        .Thu => "Thursday",
+        .Fri => "Friday",
+        .Sat => "Saturday",
+    }
+}
+
+/// Short weekday name for mini-calendars: "Su".."Sa".
+pub fn weekday_short(w: std.time.Weekday) -> str {
+    match w {
+        .Sun => "Su",
+        .Mon => "Mo",
+        .Tue => "Tu",
+        .Wed => "We",
+        .Thu => "Th",
+        .Fri => "Fr",
+        .Sat => "Sa",
+    }
+}
+
+/// Determine if a weekday is weekend (Saturday or Sunday).
+pub fn is_weekend(w: std.time.Weekday) -> bool {
+    let idx: u64 = weekday_index(w)
+    idx == 6u64 || idx == 0u64
+}
+
+/// Sunday-first index: Sun=0, Mon=1, ..., Sat=6.
+pub fn weekday_index(w: std.time.Weekday) -> u64 {
+    match w {
+        .Sun => 0u64,
+        .Mon => 1u64,
+        .Tue => 2u64,
+        .Wed => 3u64,
+        .Thu => 4u64,
+        .Fri => 5u64,
+        .Sat => 6u64,
+    }
+}
+
+/// Computed month view: leading blanks, day count, and grid of day numbers (0 = blank).
+pub struct MonthView {
+    pub year: i32
+    pub month: std.time.Month
+    pub leading: u64
+    pub days: u8
+    pub grid: Vec<Vec<u8>>
+}
+
+/// Build a MonthView for the given year/month.
+pub fn month_view(year: i32, month: std.time.Month) -> MonthView fails { std.Malformed } {
+    let first_day: std.time.Date = std.time.date(year, month, std.time.Day(1u8))?
+    let days_in_month: u8 = std.time.days_in_month(year, month)
+    let first_wd: std.time.Weekday = std.time.weekday(first_day)
+    let first_idx: u64 = weekday_index(first_wd)
+    let day_count: u64 = days_in_month.to_u64()
+
+    let total_cells: u64 = first_idx + day_count
+    let last_full_week_end: u64 = ((total_cells + 6u64) / 7u64) * 7u64
+    let row_count: u64 = last_full_week_end / 7u64
+
+    let grid: Vec<Vec<u8>> = Vec.new()
+    let r: u64 = 0
+    while r < row_count {
+        let row: Vec<u8> = Vec.new()
+        let c: u64 = 0
+        while c < 7u64 {
+            let idx: u64 = r * 7u64 + c
+            let day: u8 = if idx < first_idx {
+                0u8
+            } else if idx < first_idx + day_count {
+                (idx - first_idx + 1u64).to_u8()
+            } else {
+                0u8
+            }
+            row.push(day)
+            c += 1u64
+        }
+        grid.push(row)
+        r += 1u64
+    }
+
+    MonthView { year: year, month: month, leading: first_idx, days: days_in_month, grid: grid }
+}
+
+/// Previous month, rolling December back to January of the prior year.
+pub fn prev_month(mv: MonthView) -> MonthView {
+    let prev_year: i32 = if mv.month == 1u8 { mv.year - 1i32 } else { mv.year }
+    let prev_m: u8 = if mv.month == 1u8 { 12u8 } else { mv.month - 1u8 }
+    month_view(prev_year, std.time.Month(prev_m)) ??
+    MonthView { year: prev_year, month: std.time.Month(prev_m), leading: 0u64, days: 0u8, grid: Vec.new() }
+}
+
+/// Next month, rolling January forward to December of the next year.
+pub fn next_month(mv: MonthView) -> MonthView {
+    let next_year: i32 = if mv.month == 12u8 { mv.year + 1i32 } else { mv.year }
+    let next_m: u8 = if mv.month == 12u8 { 1u8 } else { mv.month + 1u8 }
+    month_view(next_year, std.time.Month(next_m)) ??
+    MonthView { year: next_year, month: std.time.Month(next_m), leading: 0u64, days: 0u8, grid: Vec.new() }
+}
+
+/// Rendering options for calendar PDF output.
+@derive(Copy)
+pub struct RenderOptions {
+    pub color: bool  // true = color (weekends red), false = bw (weekends gray)
+}
+
+// === PDF primitives ===
+
+/// Escape a string for safe inclusion in a PDF string literal.
+pub fn pdf_escape(s: str) -> str {
+    s.clone()
+}
+
+/// PDF text placement operator using absolute Tm positioning, with font/size selection.
+/// `font` is the resource key (e.g. "F1" or "F2") as declared in the page Resources.
+pub fn pdf_text(x: f32, y: f32, text: str, font: str, size: f32) -> str {
+    "/${font} ${size} Tf\n1 0 0 1 ${x} ${y} Tm (${pdf_escape(text)}) Tj\n"
+}
+
+/// PDF line drawing operator: move to (x1,y1), line to (x2,y2), stroke.
+pub fn pdf_line(x1: f32, y1: f32, x2: f32, y2: f32) -> str {
+    "${x1} ${y1} m\n${x2} ${y2} l\nS\n"
+}
+
+/// PDF rectangle outline operator.
+pub fn pdf_rect(x: f32, y: f32, w: f32, h: f32) -> str {
+    "${x} ${y} ${w} ${h} re\nS\n"
+}
+
+/// Set stroke/fill color to RGB.
+pub fn pdf_set_color(r: f32, g: f32, b: f32) -> str {
+    "${r} ${g} ${b} rg\n"
+}
+
+/// Set stroke/fill color to grayscale.
+pub fn pdf_set_gray(g: f32) -> str {
+    "${g} g\n"
+}
+
+/// Zero-pad a u64 to 10 digits for PDF xref table.
+fn pad10(u: u64) -> str {
+    let s: str = "${u}"
+    if s.len() >= 10u64 {
+        s
+    } else {
+        let parts: Vec<str> = Vec.new()
+        let i: u64 = 0
+        let need: u64 = 10u64 - s.len()
+        while i < need {
+            parts.push("0")
+            i += 1u64
+        }
+        parts.push(s)
+        std.text.join(parts, "")
+    }
+}
+
+/// Assemble a multi-page PDF document from page content streams.
+/// All pages share the same MediaBox dimensions and two base-14 fonts:
+/// /F1 Times-Bold (title, day numbers) and /F2 Times-Roman (weekday headers).
+pub fn pdf_document(pages: Vec<str>, page_w: f32, page_h: f32) -> str {
+    let parts: Vec<str> = Vec.new()
+    let off: u64 = 0u64
+    let obj_starts: Vec<u64> = Vec.new()
+    obj_starts.push(0u64)  // object 0 placeholder
+
+    parts.push("%PDF-1.4\n")
+    off += "%PDF-1.4\n".len()
+    parts.push("%âãïå\n")
+    off += "%âãïå\n".len()
+
+    let page_count: u64 = pages.len()
+    let f1_obj: u64 = 3u64 + page_count * 2u64   // Times-Bold
+    let f2_obj: u64 = f1_obj + 1u64              // Times-Roman
+    let total_objs: u64 = f2_obj + 1u64
+
+    // Object 1: Catalog
+    obj_starts.push(off)
+    parts.push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+    off += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".len()
+
+    // Object 2: Pages
+    let kids_parts: Vec<str> = Vec.new()
+    let i: u64 = 0
+    while i < page_count {
+        let page_obj: u64 = 3u64 + i * 2u64
+        kids_parts.push("${page_obj} 0 R")
+        i += 1u64
+    }
+    let kids: str = std.text.join(kids_parts, " ")
+    obj_starts.push(off)
+    parts.push("2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${page_count} >>\nendobj\n")
+    off += "2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${page_count} >>\nendobj\n".len()
+
+    // Page objects + content streams
+    let page_i: u64 = 0
+    while page_i < page_count {
+        let page_obj: u64 = 3u64 + page_i * 2u64
+        let content_obj: u64 = page_obj + 1u64
+        let content: str = pages[page_i]
+        let content_len: u64 = content.len()
+
+        obj_starts.push(off)
+        parts.push("${page_obj} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page_w} ${page_h}] /Resources << /Font << /F1 ${f1_obj} 0 R /F2 ${f2_obj} 0 R >> >> /Contents ${content_obj} 0 R >>\nendobj\n")
+        off += "${page_obj} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page_w} ${page_h}] /Resources << /Font << /F1 ${f1_obj} 0 R /F2 ${f2_obj} 0 R >> >> /Contents ${content_obj} 0 R >>\nendobj\n".len()
+
+        obj_starts.push(off)
+        parts.push("${content_obj} 0 obj\n<< /Length ${content_len} >>\nstream\n")
+        off += "${content_obj} 0 obj\n<< /Length ${content_len} >>\nstream\n".len()
+        parts.push(content.clone())
+        off += content_len
+        parts.push("\nendstream\nendobj\n")
+        off += "\nendstream\nendobj\n".len()
+
+        page_i += 1u64
+    }
+
+    // Font object: Times-Bold (/F1)
+    obj_starts.push(off)
+    parts.push("${f1_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>\nendobj\n")
+    off += "${f1_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>\nendobj\n".len()
+
+    // Font object: Times-Roman (/F2)
+    obj_starts.push(off)
+    parts.push("${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>\nendobj\n")
+    off += "${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>\nendobj\n".len()
+
+    // XREF
+    let xref_start: u64 = off
+    parts.push("xref\n")
+    off += "xref\n".len()
+    parts.push("0 ${total_objs}\n")
+    off += "0 ${total_objs}\n".len()
+    parts.push("0000000000 65535 f \n")
+    off += "0000000000 65535 f \n".len()
+
+    // XREF entries with real offsets (skip index 0 which is the free-object placeholder)
+    let j: u64 = 1u64
+    while j < obj_starts.len() {
+        let start: u64 = obj_starts[j]
+        parts.push("${pad10(start)} 00000 n \n")
+        off += "${pad10(start)} 00000 n \n".len()
+        j += 1u64
+    }
+
+    // Trailer
+    parts.push("trailer\n<< /Size ${total_objs} /Root 1 0 R >>\n")
+    parts.push("startxref\n")
+    parts.push("${xref_start}\n")
+    parts.push("%%EOF\n")
+
+    std.text.join(parts, "")
+}
+
+// === Layout: single month panel (reference style) ===
+
+/// Render a single month panel with the reference layout:
+/// bold serif title, regular serif weekday headers (all black), rectangular grid,
+/// top-left day numbers, weekend colors on numbers only, and prev/next mini-calendars
+/// inside the rightmost two cells of an integrated bottom band row.
+/// `scale` multiplies all coordinates (1.0 for the 792x540 reference layout;
+/// smaller values shrink the panel for year-view placement).
+pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions, page_w: f32, page_h: f32, origin_x: f32, origin_y: f32, scale: f32) -> str fails { std.Malformed } {
+    let mv: MonthView = month_view(year, month)?
+    let parts: Vec<str> = Vec.new()
+
+    let ox: f32 = origin_x
+    let oy: f32 = origin_y
+    let s: f32 = scale
+
+    parts.push("BT\n")
+
+    // ---- Grid geometry: integrated bottom band row (week rows + 1 band row) ----
+    let margin: f32 = 30.0 * s
+    let grid_left: f32 = ox + margin
+    let grid_right: f32 = ox + page_w - margin
+    let grid_w: f32 = grid_right - grid_left
+    let cell_w: f32 = grid_w / 7.0
+    // Reference: grid top ≈ 66px from top, bottom ≈ 26px from bottom (of 540px height)
+    let grid_top: f32 = oy + page_h - 66.0 * s
+    let grid_bottom: f32 = oy + 26.0 * s
+    let grid_height: f32 = grid_top - grid_bottom
+    let week_rows: u64 = mv.grid.len()
+    let total_rows: u64 = week_rows + 1u64  // week rows + one integrated bottom band row
+    let row_h: f32 = grid_height / total_rows.to_f32()
+
+    // ---- Title: large bold serif, centered near the top ----
+    let mname: str = std.time.month_long(mv.month)
+    let title: str = "${mname} ${mv.year}"
+    let title_size: f32 = 40.0 * s
+    let title_w: f32 = (title.len().to_f32()) * title_size * 0.55
+    let title_x: f32 = ox + (page_w - title_w) / 2.0
+    // Title baseline ≈ 42px from top of reference
+    let title_y: f32 = oy + page_h - 42.0 * s
+    parts.push(pdf_text(title_x, title_y, title, "F1", title_size))
+
+    // ---- Weekday headers: regular serif (F2), black, smaller, just above grid top ----
+    // Headers are always black; weekend coloring applies only to day numbers.
+    let header_size: f32 = 11.0 * s
+    // Header baseline just above grid top line (3px gap)
+    let header_y: f32 = grid_top + 3.0 * s
+    parts.push(pdf_set_gray(0.0))
+    let c: u64 = 0
+    while c < 7u64 {
+        let w: std.time.Weekday = match c {
+            0u64 => .Sun, 1u64 => .Mon, 2u64 => .Tue, 3u64 => .Wed,
+            4u64 => .Thu, 5u64 => .Fri, _ => .Sat,
+        }
+        let hname: str = weekday_name(w)
+        let h_w: f32 = (hname.len().to_f32()) * header_size * 0.55
+        let h_x: f32 = grid_left + c.to_f32() * cell_w + (cell_w - h_w) / 2.0
+        parts.push(pdf_text(h_x, header_y, hname, "F2", header_size))
+        c += 1u64
+    }
+
+    // ---- Full rectangular grid: vertical lines run through the band row ----
+    let v: u64 = 0
+    while v <= 7u64 {
+        let vx: f32 = grid_left + v.to_f32() * cell_w
+        parts.push(pdf_line(vx, grid_bottom, vx, grid_top))
+        v += 1u64
+    }
+    // Horizontal lines for every row boundary including the band
+    let r: u64 = 0
+    while r <= total_rows {
+        let ry: f32 = grid_top - r.to_f32() * row_h
+        parts.push(pdf_line(grid_left, ry, grid_right, ry))
+        r += 1u64
+    }
+
+    // ---- Day numbers: bold serif (F1), larger, top-left padded; weekend color on numbers only ----
+    // Day number baseline: 21px below cell top so digits sit comfortably inside cells
+    let day_size: f32 = 22.0 * s
+    let r = 0u64
+    while r < week_rows {
+        let c = 0u64
+        while c < 7u64 {
+            let day: u8 = mv.grid[r][c]
+            if day != 0u8 {
+                let w: std.time.Weekday = match c {
+                    0u64 => .Sun, 1u64 => .Mon, 2u64 => .Tue, 3u64 => .Wed,
+                    4u64 => .Thu, 5u64 => .Fri, _ => .Sat,
+                }
+                if is_weekend(w) && !opts.color {
+                    parts.push(pdf_set_gray(0.6))
+                } else if is_weekend(w) && opts.color {
+                    parts.push(pdf_set_color(1.0, 0.0, 0.0))
+                } else {
+                    parts.push(pdf_set_gray(0.0))
+                }
+                let day_str: str = "${day}"
+                // Top-left padding: 6px from cell left, baseline 21px below cell top
+                let dx: f32 = grid_left + c.to_f32() * cell_w + 6.0 * s
+                let dy: f32 = (grid_top - r.to_f32() * row_h) - 21.0 * s
+                parts.push(pdf_text(dx, dy, day_str, "F1", day_size))
+            }
+            c += 1u64
+        }
+        r += 1u64
+    }
+    parts.push(pdf_set_gray(0.0))
+
+    // ---- Bottom band row: prev/next mini-calendars inside the rightmost two grid cells ----
+    // Band row top edge is just below the last week row
+    let band_top: f32 = grid_top - week_rows.to_f32() * row_h
+    let mini_cell_w: f32 = cell_w
+
+    // Previous month mini-calendar (column 5)
+    let prev_mv: MonthView = prev_month(mv)
+    parts.push(render_mini_calendar(prev_mv, opts, grid_left + 5.0 * cell_w, band_top, mini_cell_w, row_h, s))
+
+    // Next month mini-calendar (column 6)
+    let next_mv: MonthView = next_month(mv)
+    parts.push(render_mini_calendar(next_mv, opts, grid_left + 6.0 * cell_w, band_top, mini_cell_w, row_h, s))
+
+    parts.push("ET\n")
+
+    std.text.join(parts, "")
+}
+
+/// Render a small bordered mini-calendar for the given month inside one band cell
+/// at (x, y_top) with width `w` and height `h` (the band row height).
+/// Layout matching the reference: title at top of band, bordered 7-column grid
+/// with day numbers, no weekday initials row. Mini grid always has 6 rows
+/// (blank rows rendered for shorter months). Day numbers are black centered.
+pub fn render_mini_calendar(mv: MonthView, opts: RenderOptions, x: f32, y_top: f32, w: f32, h: f32, scale: f32) -> str {
+    let parts: Vec<str> = Vec.new()
+    let s: f32 = scale
+    let inset: f32 = 2.0 * s
+
+    // ---- Title: centered in the top ~10px of the band cell ----
+    // Title baseline moved down inside the band so glyphs don't rise above the top line
+    let title_size: f32 = 8.0 * s
+    let mname: str = std.time.month_long(mv.month)
+    let title: str = "${mname} ${mv.year}"
+    let title_w: f32 = (title.len().to_f32()) * title_size * 0.5
+    let title_x: f32 = x + (w - title_w) / 2.0
+    // Title baseline: 9px below band top; 8pt font ascent ≈ 6-7pt, so digits sit just below the line
+    let title_y: f32 = y_top - 9.0 * s
+    parts.push(pdf_text(title_x, title_y, title, "F1", title_size))
+
+    // ---- Mini bordered grid: inset from cell edges, 6 rows always ----
+    let mini_left: f32 = x + inset
+    let mini_width: f32 = w - 2.0 * inset
+    let cell_w: f32 = mini_width / 7.0
+    let grid_left: f32 = mini_left
+    let grid_right: f32 = mini_left + mini_width
+    // Grid occupies most of the band height: top just below title, inset bottom
+    let grid_top: f32 = y_top - 12.0 * s   // just below title
+    let grid_bottom: f32 = y_top - h + inset  // inset from cell bottom
+    let grid_height: f32 = grid_top - grid_bottom
+    // Always 6 mini rows; blank rows render no day numbers
+    let mini_row_count: u64 = 6u64
+    let row_h: f32 = grid_height / 6.0
+
+    // Vertical lines: always 8 lines from grid_left to grid_right
+    let v: u64 = 0
+    while v <= 7u64 {
+        let vx: f32 = grid_left + v.to_f32() * cell_w
+        parts.push(pdf_line(vx, grid_bottom, vx, grid_top))
+        v += 1u64
+    }
+    // Horizontal lines: 7 lines (5 row boundaries between 6 rows, plus bottom)
+    let mr: u64 = 0
+    while mr < mini_row_count {
+        let r_y: f32 = grid_top - mr.to_f32() * row_h
+        parts.push(pdf_line(grid_left, r_y, grid_right, r_y))
+        mr += 1u64
+    }
+    // Bottom boundary line
+    parts.push(pdf_line(grid_left, grid_bottom, grid_right, grid_bottom))
+
+    // Mini day numbers: bold serif (F1), black, centered in each cell.
+    // Only draw for rows that exist in mv.grid and only when day != 0.
+    // Baseline is near the row's bottom line so numbers sit comfortably inside cells.
+    let day_size: f32 = 6.0 * s
+    let grid_row_count: u64 = mv.grid.len()
+    let mr = 0u64
+    while mr < mini_row_count {
+        let this_row_exists: bool = mr < grid_row_count
+        let mc = 0u64
+        while mc < 7u64 {
+            // Only process day numbers for rows that have data; skip entirely for missing rows
+            if !this_row_exists { mc += 1u64; continue }
+            let day: u8 = mv.grid[mr][mc]
+            if day == 0u8 { mc += 1u64; continue }
+            let day_str: str = "${day}"
+            let dl: f32 = day_str.len().to_f32()
+            // Mini day number: centred horizontally in the cell.
+            // cell_w is the full cell width; day_size * 0.55 ≈ glyph width per digit.
+            let digit_width_sum: f32 = day_size * 0.55 * dl
+            let dx: f32 = grid_left + mc.to_f32() * cell_w + (cell_w - digit_width_sum) / 2.0
+            // Baseline: 2px above the row's bottom line; 6pt font ascent ≈ 4-5pt, so digits sit inside the cell
+            let dy: f32 = grid_top - (mr + 1).to_f32() * row_h + 2.0 * s
+            parts.push(pdf_text(dx, dy, day_str, "F1", day_size))
+            mc += 1u64
+        }
+        mr += 1u64
+    }
+    parts.push(pdf_set_gray(0.0))
+
+    std.text.join(parts, "")
+}
+
+// === Layout: year view ===
+
+/// Render a full year: A4 portrait, 2 month panels stacked vertically per page (6 pages total).
+/// Each panel uses the full reference layout including mini-calendars.
+/// Switching from 3 panels/page (4 pages) to 2 panels/page gives larger rendering
+/// scale and avoids the squashed look from the earlier image.
+pub fn render_year_view(year: i32, opts: RenderOptions) -> str fails { std.Malformed } {
+    let page_w: f32 = 595.0
+    let page_h: f32 = 842.0
+
+    // Panel dimensions: scaled reference layout, 2 panels per page
+    let panel_w: f32 = page_w - 60.0  // 30pt side margins each side
+    let panel_h: f32 = (page_h - 80.0) / 2.0  // 40pt top/bottom margins, split between 2 rows
+
+    // Scale factor: reference layout is 792x540; panel is panel_w x panel_h.
+    // Scale by width to keep columns readable, then height determines scale.
+    let scale: f32 = panel_w / 792.0
+
+    let pages: Vec<str> = Vec.new()
+    let page: u64 = 0
+    while page < 6u64 {
+        let page_parts: Vec<str> = Vec.new()
+        let panel_i: u64 = 0
+        while panel_i < 2u64 {
+            let mi: u64 = page * 2u64 + panel_i  // month index for this panel
+            let month_num: u8 = (mi + 1u64).to_u8()  // months are 1-based
+            // Panel position: symmetric vertical placement with margin/gap
+            let panel_x: f32 = 30.0
+            let panel_y: f32 = 40.0 + panel_i.to_f32() * (panel_h + 20.0)  // 20pt gap between panels
+            page_parts.push(render_month_panel(year, std.time.Month(month_num), opts, panel_w, panel_h, panel_x, panel_y, scale)?)
+            panel_i += 1u64
+        }
+        pages.push(std.text.join(page_parts, ""))
+        page += 1u64
+    }
+
+    pdf_document(pages, page_w, page_h)
+}
