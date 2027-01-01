@@ -123,9 +123,6 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     } else if parsed.booklet && parsed.months > 0u64 {
         let pdf: str = calendar.render_month_booklet(parsed.year, parsed.month, parsed.months, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night })?
         std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
-    } else if parsed.booklet {
-        let pdf: str = calendar.render_year_booklet(parsed.year, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night })?
-        std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
     } else if parsed.months > 0u64 {
         let pdf: str = calendar.render_months_view(parsed.year, parsed.month, parsed.months, calendar.RenderOptions { color: parsed.color, morning: parsed.morning, afternoon: parsed.afternoon, night: parsed.night })?
         std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?

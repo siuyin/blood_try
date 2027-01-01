@@ -193,7 +193,7 @@ fn handle_generate_pdf(req: http.Request) -> http.Response needs { std.sys.Clock
         calendar.render_month_booklet(year, month, 4u64, ropts)?
     } else if booklet && what == "eight-months" {
         calendar.render_month_booklet(year, month, 8u64, ropts)?
-    } else if booklet {
+    } else if booklet && what == "whole-year" {
         calendar.render_month_booklet(year, month, 12u64, ropts)?
     } else if what == "four-months" {
         calendar.render_months_view(year, month, 4u64, ropts)?
@@ -269,7 +269,7 @@ fn render_page(today: std.time.Date, opts: GenerateOptions) -> str {
     html.push_str("        <h2>What to generate</h2>\n")
     html.push_str("        <div class=\"controls-row\">\n")
     html.push_str("          <label>Generate:\n")
-    html.push_str("            <select name=\"what\">\n")
+    html.push_str("            <select name=\"what\" id=\"what\">\n")
     if opts.what == "one-month" {
         html.push_str("              <option value=\"one-month\" selected>One month</option>\n")
         html.push_str("              <option value=\"four-months\">4 months</option>\n")
@@ -355,7 +355,7 @@ fn render_page(today: std.time.Date, opts: GenerateOptions) -> str {
     html.push_str("      <section class=\"card-section\">\n")
     html.push_str("        <h2>Layout</h2>\n")
     html.push_str("        <div class=\"checkboxes\">\n")
-    html.push_str("          <label><input type=\"checkbox\" name=\"booklet\" value=\"1\"")
+    html.push_str("          <label><input type=\"checkbox\" id=\"booklet\" name=\"booklet\" value=\"1\"")
     if opts.booklet { html.push_str(" checked") }
     html.push_str("> Print as booklet (duplex fold)</label>\n")
     html.push_str("        </div>\n")
@@ -366,7 +366,22 @@ fn render_page(today: std.time.Date, opts: GenerateOptions) -> str {
     html.push_str("        <button type=\"submit\" class=\"generate-btn\">Generate PDF</button>\n")
     html.push_str("      </section>\n")
 
-    html.push_str("    </form>\n  </main>\n</body>\n</html>\n")
+    html.push_str("    </form>\n")
+    html.push_str("    <script>\n")
+    html.push_str("      function updateBooklet() {\n")
+    html.push_str("        var sel = document.getElementById('what');\n")
+    html.push_str("        var chk = document.getElementById('booklet');\n")
+    html.push_str("        if (sel.value === 'one-month') {\n")
+    html.push_str("          chk.disabled = true;\n")
+    html.push_str("          chk.checked = false;\n")
+    html.push_str("        } else {\n")
+    html.push_str("          chk.disabled = false;\n")
+    html.push_str("        }\n")
+    html.push_str("      }\n")
+    html.push_str("      document.getElementById('what').addEventListener('change', updateBooklet);\n")
+    html.push_str("      updateBooklet();\n")
+    html.push_str("    </script>\n")
+    html.push_str("  </main>\n</body>\n</html>\n")
 
     html.finish()
 }
