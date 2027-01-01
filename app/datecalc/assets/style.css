@@ -1,0 +1,364 @@
+/* Minimalist modern styling built on Open Props CSS variables.
+   Light/dark via prefers-color-scheme. No Open Props normalize.
+   Responsive: Open Props fluid tokens scale with viewport.
+   Pastel theme: soft output/calendar panels visually separated. */
+
+/* Base theme tokens */
+:root {
+  --page-bg: var(--stone-0);
+  --card-bg: var(--gray-0);
+  --output-bg: var(--indigo-1);   /* pastel light blue panel */
+  --output-border: var(--indigo-3);
+  --output-text: var(--indigo-11);
+  --calendar-bg: var(--violet-1); /* pastel light purple panel */
+  --calendar-border: var(--violet-3);
+  --calendar-text: var(--violet-11);
+  --weekend: var(--red-10);       /* pastel light red for weekends */
+  --weekend-text-light: var(--red-11);
+  --weekend-text-dark: var(--red-4);
+  --calc-bg: var(--indigo-5);     /* pastel blue for calculate button */
+  --calc-hover: var(--indigo-6);
+  --calc-pressed: var(--yellow-4);/* contrasting pressed colour */
+  --calc-pressed-text: var(--gray-12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: var(--gray-10);
+    --card-bg: var(--gray-9);
+    --output-bg: var(--indigo-12);
+    --output-border: var(--indigo-9);
+    --output-text: var(--indigo-2);
+    --calendar-bg: var(--violet-12);
+    --calendar-border: var(--violet-9);
+    --calendar-text: var(--violet-2);
+    --weekend: var(--violet-1);
+    --weekend-text-light: var(--red-11);
+    --weekend-text-dark: var(--red-4);
+    --calc-bg: var(--indigo-10);
+    --calc-hover: var(--indigo-9);
+    --calc-pressed: var(--yellow-2);
+    --calc-pressed-text: var(--gray-12);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100dvh;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--page-bg);
+  color: var(--gray-11);
+  display: grid;
+  place-items: center;
+  padding: var(--size-fluid-1);
+}
+
+.card {
+  background: var(--card-bg);
+  padding: var(--size-fluid-2);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-3);
+  width: min(100% - var(--size-4), 600px);
+}
+
+@media (min-width: 800px) {
+  .card {
+    width: min(100% - var(--size-4), 960px);
+  }
+}
+
+h1 {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-fluid-1);
+  font-weight: var(--font-weight-600);
+  color: var(--gray-12);
+  margin: 0 0 var(--size-4) 0;
+  letter-spacing: var(--font-spacing-tighter);
+}
+
+/* Output panel: result + controls, visually separated from calendar */
+.output-panel {
+  background: var(--output-bg);
+  border: 1px solid var(--output-border);
+  border-radius: var(--radius-3);
+  padding: var(--size-fluid-2);
+  /* margin-bottom handled by form grid gap on wide screens */
+}
+
+.output-panel .result {
+  font-size: var(--font-size-fluid-1);
+  font-weight: var(--font-weight-500);
+  color: var(--output-text);
+  margin: 0 0 var(--size-6) 0;
+  padding: var(--size-2) var(--size-3);
+  border-radius: var(--radius-2);
+  /* Preserve the three lines, never wrap a date across lines. */
+  white-space: pre;
+  line-height: 1.15;
+}
+
+.result {
+  font-size: var(--font-size-fluid-1);
+  font-weight: var(--font-weight-500);
+  color: var(--gray-12);
+  margin: 0 0 var(--size-6) 0;
+  padding: var(--size-2) var(--size-3);
+  border-radius: var(--radius-2);
+  white-space: pre;
+  line-height: 1.15;
+}
+
+.error {
+  color: var(--weekend-text-light);
+  font-size: var(--font-size-2);
+  margin: 0 0 var(--size-4) 0;
+  padding: var(--size-2) var(--size-3);
+  background: var(--red-0);
+  border-radius: var(--radius-1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .error {
+    color: var(--red-4);
+    background: var(--red-12);
+  }
+}
+
+/* Controls inside output panel */
+.controls {
+  display: flex;
+  gap: var(--size-fluid-1);
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+/* Form layout: stacked on narrow screens, output panel left / calendar panel right on wide screens */
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-fluid-2);
+}
+
+@media (min-width: 800px) {
+  form {
+    display: grid;
+    grid-template-columns: minmax(17rem, 1fr) minmax(0, 1.15fr);
+    gap: var(--size-fluid-3);
+    align-items: start;
+  }
+  .output-panel {
+    margin-bottom: 0;
+  }
+}
+
+label {
+  font-size: var(--font-size-2);
+  color: var(--output-text);
+  display: flex;
+  align-items: center;
+  gap: var(--size-1);
+}
+
+input[type="number"] {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2);
+  padding: var(--size-1) var(--size-2);
+  border: 1px solid var(--gray-4);
+  border-radius: var(--radius-1);
+  background: var(--card-bg);
+  color: var(--gray-12);
+  width: max(80px, 15ch);
+  min-width: 0;
+}
+
+input[type="number"]:focus {
+  outline: none;
+  border-color: var(--indigo-5);
+  box-shadow: 0 0 0 2px var(--indigo-2);
+}
+
+/* Calculate button: raised, with pressed contrast */
+.calc-btn {
+  background: var(--calc-bg);
+  color: #fff;
+  border: none;
+  padding: var(--size-1) var(--size-5);
+  border-radius: var(--radius-2);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-600);
+  cursor: pointer;
+  min-width: 0;
+  box-shadow: var(--shadow-3);
+  transform: translateY(0);
+  transition: transform var(--ease-2), box-shadow var(--ease-2), background var(--ease-2);
+}
+
+.calc-btn:hover {
+  background: var(--calc-hover);
+  box-shadow: var(--shadow-4);
+  transform: translateY(-1px);
+}
+
+.calc-btn:active {
+  background: var(--calc-pressed);
+  color: var(--calc-pressed-text);
+  box-shadow: var(--inner-shadow-2);
+  transform: translateY(1px);
+}
+
+.calc-btn:focus-visible {
+  outline: 2px solid var(--indigo-5);
+  outline-offset: 2px;
+}
+
+/* Month navigation (calendar header - month shown here only) */
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-2);
+  margin-bottom: var(--size-2);
+}
+
+.month-label {
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-600);
+  color: var(--calendar-text);
+  min-width: 0;
+}
+
+button.nav-btn {
+  background: transparent;
+  color: var(--calendar-text);
+  padding: var(--size-1) var(--size-2);
+  font-size: var(--font-size-3);
+  border-radius: var(--radius-1);
+  border: 1px solid transparent;
+}
+
+button.nav-btn:hover {
+  background: var(--calendar-bg);
+  color: var(--gray-12);
+  border-color: var(--calendar-border);
+}
+
+/* Calendar panel: visually separated from output panel */
+.calendar-panel {
+  background: var(--calendar-bg);
+  border: 1px solid var(--calendar-border);
+  border-radius: var(--radius-3);
+  padding: var(--size-fluid-2);
+}
+
+.calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: var(--size-1);
+}
+
+.calendar thead th {
+  font-size: var(--font-size-1);
+  color: var(--calendar-text);
+  text-align: center;
+  padding: var(--size-1);
+  font-weight: var(--font-weight-500);
+}
+
+.calendar thead th.weekend {
+  color: var(--weekend-text-light);
+}
+
+@media (prefers-color-scheme: dark) {
+  .calendar thead th.weekend {
+    color: var(--red-4);
+  }
+}
+
+.calendar tbody td {
+  text-align: center;
+  padding: var(--size-1);
+}
+
+.calendar tbody td.empty {
+  background: transparent;
+}
+
+button.day {
+  padding: var(--size-fluid-1);
+  font-size: var(--font-size-fluid-0);
+  width: 100%;
+  background: transparent;
+  color: var(--calendar-text);
+  border: 1px solid transparent;
+  min-width: 0;
+  border-radius: var(--radius-1);
+}
+
+button.day:hover {
+  background: var(--calendar-border);
+}
+
+button.day.today {
+  font-weight: var(--font-weight-600);
+  color: var(--indigo-11);
+  border-color: var(--indigo-6);
+}
+
+button.day.selected {
+  background: var(--indigo-9);
+  color: #fff;
+  border-color: var(--indigo-9);
+}
+
+/* Selected weekend days: contrasting weekend colour on selected background */
+button.day.sun:not(.selected) {
+  color: var(--weekend-text-light);
+}
+
+button.day.sat:not(.selected) {
+  color: var(--weekend-text-light);
+}
+
+button.day.sun.selected {
+  background: var(--red-9);
+  color: #fff;
+  border-color: var(--red-9);
+}
+
+button.day.sat.selected {
+  background: var(--red-9);
+  color: #fff;
+  border-color: var(--red-9);
+}
+
+@media (prefers-color-scheme: dark) {
+  button.day.sun:not(.selected),
+  button.day.sat:not(.selected) {
+    color: var(--weekend-text-dark);
+  }
+  button.day.sun.selected,
+  button.day.sat.selected {
+    background: var(--red-7);
+    color: #fff;
+    border-color: var(--red-7);
+  }
+  button.day.today {
+    color: var(--indigo-2);
+    border-color: var(--indigo-6);
+  }
+  button.day.selected {
+    background: var(--indigo-6);
+    color: #fff;
+    border-color: var(--indigo-6);
+  }
+}

@@ -1,0 +1,254 @@
+namespace datecalc
+
+priv layer FixedClock: std.sys.Clock {
+    fn now() -> u64 { 1735689600000000000u64 }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: 1735689600000000000i64 } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 0 }
+    fn sleep(_d: std.time.Duration) { () }
+}
+
+/// Returns the response body as a string.
+fn body_text(res: http.Response) -> str {
+    try {
+        std.bytes.to_str(http.Body.as_bytes(res.body))?
+    } catch {
+        _ => ""
+    }
+}
+
+test "GET / default page shows result and calendar" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/")
+        assert res.status == 200u16
+        assert res.content_type == "text/html; charset=utf-8"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Wed, 1 Jan 2025\n+75d\nMon, 17 Mar 2025")
+        assert std.text.contains(body, "January 2025")
+        // Sunday-first weekday headers
+        assert std.text.contains(body, "<th class=\" weekend\">Sun</th>")
+        assert std.text.contains(body, "<th>Mon</th>")
+        assert std.text.contains(body, "<th>Tue</th>")
+        assert std.text.contains(body, "<th>Wed</th>")
+        assert std.text.contains(body, "<th>Thu</th>")
+        assert std.text.contains(body, "<th>Fri</th>")
+        assert std.text.contains(body, "<th class=\" weekend\">Sat</th>")
+        // Hidden state fields
+        assert std.text.contains(body, "name=\"date\" value=\"2025-01-01\"")
+        assert std.text.contains(body, "name=\"month\" value=\"2025-1\"")
+        assert std.text.contains(body, "name=\"offset\" value=\"75\"")
+        // Day buttons use `pick`
+        assert std.text.contains(body, "name=\"pick\" value=\"2025-01-01\"")
+        // Month navigation
+        assert std.text.contains(body, "name=\"nav\" value=\"prev\"")
+        assert std.text.contains(body, "name=\"nav\" value=\"next\"")
+
+        // Panels: output-panel (result+controls) and calendar-panel (nav+grid) visually separate
+        assert std.text.contains(body, "<section class=\"output-panel\">")
+        assert std.text.contains(body, "<section class=\"calendar-panel\">")
+        // Calculate button is raised
+        assert std.text.contains(body, "class=\"calc-btn\"")
+        // Month shown once in nav, not duplicated in a caption
+        let caption_count: u64 = 0u64
+        let i: u64 = 0u64
+        while i < std.text.len(body) {
+            match std.text.find_sub_in(body, i, std.text.len(body), "<caption") {
+                .Some(pos) => { caption_count += 1u64; i = pos + 1u64 },
+                .None => break,
+            }
+        }
+        assert caption_count == 0u64
+        // Month label appears in nav
+        assert std.text.contains(body, "January 2025")
+
+        // Structural: day buttons and calendar table are inside the form
+        let form_start: Option<u64> = std.text.find_sub_in(body, 0u64, std.text.len(body), "<form")
+        let form_end: Option<u64> = std.text.find_sub_in(body, 0u64, std.text.len(body), "</form>")
+        let table_end: Option<u64> = std.text.find_sub_in(body, 0u64, std.text.len(body), "</table>")
+        let pick_pos: Option<u64> = std.text.find_sub_in(body, 0u64, std.text.len(body), "name=\"pick\"")
+        match (form_start, form_end, table_end, pick_pos) {
+            (.Some(fs), .Some(fe), .Some(te), .Some(pp)) => {
+                assert fs < te
+                assert te < fe
+                assert pp < fe
+            },
+            _ => assert false,
+        }
+    }
+}
+
+test "GET / with pick selects that day and shows its month" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?pick=2025-01-20")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Mon, 20 Jan 2025\n+75d\nSat, 5 Apr 2025")
+        assert std.text.contains(body, "name=\"date\" value=\"2025-01-20\"")
+        assert std.text.contains(body, "name=\"pick\" value=\"2025-01-20\"")
+        assert std.text.contains(body, "name=\"pick\" value=\"2025-01-20\" class=\"day selected")
+    }
+}
+
+test "GET / with date selects that day (no pick)" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?date=2025-01-15")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Wed, 15 Jan 2025\n+75d\nMon, 31 Mar 2025")
+        assert std.text.contains(body, "name=\"date\" value=\"2025-01-15\"")
+    }
+}
+
+test "GET / with date outside current month is allowed (200)" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?date=2025-02-01")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Sat, 1 Feb 2025\n+75d\nThu, 17 Apr 2025")
+    }
+}
+
+test "GET / with invalid date returns 400" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?date=not-a-date")
+        assert res.status == 400u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Invalid date: not-a-date")
+    }
+}
+
+test "GET / with invalid pick returns 400" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?pick=not-a-date")
+        assert res.status == 400u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Invalid date: not-a-date")
+    }
+}
+
+test "GET / with invalid offset returns 400" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?offset=abc")
+        assert res.status == 400u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Invalid offset: abc")
+    }
+}
+
+test "GET / with invalid month returns 400" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?month=not-a-month")
+        assert res.status == 400u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Invalid month: not-a-month")
+    }
+}
+
+test "GET / with negative offset" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?date=2025-01-15&offset=-10")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Wed, 15 Jan 2025\n-10d\nSun, 5 Jan 2025")
+        assert std.text.contains(body, "name=\"offset\" value=\"-10\"")
+    }
+}
+
+test "GET / with offset zero" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?date=2025-01-15&offset=0")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Wed, 15 Jan 2025\n+0d\nWed, 15 Jan 2025")
+    }
+}
+
+test "GET / month navigation prev (January -> December)" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?month=2025-1&nav=prev")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "December 2024")
+    }
+}
+
+test "GET / month navigation next (January -> February)" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?month=2025-1&nav=next")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "February 2025")
+    }
+}
+
+test "GET / month navigation next year rollover (December -> January)" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?month=2025-12&nav=next")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "January 2026")
+    }
+}
+
+test "GET / month navigation prev year rollover (January -> December)" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?month=2025-1&nav=prev")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "December 2024")
+    }
+}
+
+test "GET / calculate preserves selection and month" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/?date=2025-01-15&month=2025-1&offset=-10")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "Wed, 15 Jan 2025\n-10d\nSun, 5 Jan 2025")
+        assert std.text.contains(body, "name=\"date\" value=\"2025-01-15\"")
+        assert std.text.contains(body, "name=\"month\" value=\"2025-1\"")
+    }
+}
+
+test "GET / style.css serves embedded CSS" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/style.css")
+        assert res.status == 200u16
+        assert res.content_type == "text/css; charset=utf-8"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "--indigo-1")      // pastel output panel
+        assert std.text.contains(body, "--violet-1")      // pastel calendar panel
+        assert std.text.contains(body, "prefers-color-scheme")
+        assert std.text.contains(body, "--font-size-fluid")
+        assert std.text.contains(body, ".sun")
+        assert std.text.contains(body, ".sat")
+        assert std.text.contains(body, "calc-btn:active")
+        assert std.text.contains(body, "--calc-pressed")
+        assert std.text.contains(body, "white-space: pre;")
+        assert std.text.contains(body, "minmax(17rem")
+    }
+}
+
+test "GET / open-props.css serves vendored Open Props (no normalize)" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/open-props.css")
+        assert res.status == 200u16
+        assert res.content_type == "text/css; charset=utf-8"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "--font-sans")
+        assert !std.text.contains(body, "normalize")
+    }
+}
+
+test "unknown path returns 404" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/nope")
+        assert res.status == 404u16
+    }
+}
+
+test "POST to GET-only route returns 405" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Post, "/")
+        assert res.status == 405u16
+    }
+}

@@ -21,6 +21,7 @@ scratch/
 # Static binaries built at repo root
 /hello
 /web_hello
+/datecalc
 
 # Runtime data and logs
 *.db

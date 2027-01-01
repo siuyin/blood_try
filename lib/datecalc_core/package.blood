@@ -1,0 +1,4 @@
+Package {
+    name: "datecalc_core"
+    version: "0.1.0"
+}

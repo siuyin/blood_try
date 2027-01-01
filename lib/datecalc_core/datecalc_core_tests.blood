@@ -1,0 +1,288 @@
+namespace datecalc_core
+
+test "parse_offset accepts positive" {
+    match parse_offset("75") {
+        .Some(v) => assert v == 75i64,
+        .None => assert false,
+    }
+}
+
+test "parse_offset accepts explicit plus" {
+    match parse_offset("+75") {
+        .Some(v) => assert v == 75i64,
+        .None => assert false,
+    }
+}
+
+test "parse_offset accepts negative" {
+    match parse_offset("-10") {
+        .Some(v) => assert v == -10i64,
+        .None => assert false,
+    }
+}
+
+test "parse_offset accepts zero" {
+    match parse_offset("0") {
+        .Some(v) => assert v == 0i64,
+        .None => assert false,
+    }
+}
+
+test "parse_offset rejects empty" {
+    assert parse_offset("") is .None
+}
+
+test "parse_offset rejects decimal" {
+    assert parse_offset("1.5") is .None
+}
+
+test "parse_offset rejects junk" {
+    assert parse_offset("abc") is .None
+}
+
+test "parse_offset rejects double sign" {
+    assert parse_offset("++75") is .None
+    assert parse_offset("--75") is .None
+}
+
+test "parse_offset rejects sign alone" {
+    assert parse_offset("+") is .None
+    assert parse_offset("-") is .None
+}
+
+test "parse_offset rejects whitespace" {
+    assert parse_offset(" 75") is .None
+    assert parse_offset("75 ") is .None
+}
+
+test "parse_offset rejects overflow" {
+    assert parse_offset("99999999999999999999") is .None
+}
+
+test "parse_date accepts valid ISO" {
+    match parse_date("2027-01-15") {
+        .Some(d) => assert d == std.time.date(2027, 1, 15)?,
+        .None => assert false,
+    }
+}
+
+test "parse_date rejects invalid" {
+    assert parse_date("not-a-date") is .None
+    assert parse_date("2027-13-01") is .None
+    assert parse_date("2027-02-29") is .None
+    assert parse_date("") is .None
+}
+
+test "parse_date accepts leap day" {
+    match parse_date("2024-02-29") {
+        .Some(d) => assert d == std.time.date(2024, 2, 29)?,
+        .None => assert false,
+    }
+}
+
+test "parse_month accepts valid" {
+    match parse_month("2027-01") {
+        .Some(mv) => {
+            assert mv.year == 2027i32
+            assert mv.month == 1u8
+            // Jan 1 2027 is a Friday. Sunday-first: Sun(0) Mon(1) Tue(2) Wed(3) Thu(4) Fri(5) -> 5 leading blanks
+            assert mv.leading == 5u64
+        },
+        .None => assert false,
+    }
+}
+
+test "parse_month rejects invalid" {
+    assert parse_month("not-a-month") is .None
+    assert parse_month("2027-13") is .None
+    assert parse_month("") is .None
+    assert parse_month("2027-01-15") is .None
+}
+
+test "month_value formats YYYY-MM" {
+    let mv: MonthView = MonthView { year: 2027i32, month: std.time.Month(1u8), leading: 0u64, days: 31u8 }
+    assert month_value(mv) == "2027-1"
+}
+
+test "add_offset forward across month" {
+    let d: std.time.Date = std.time.date(2027, 1, 15)?
+    match add_offset(d, 75) {
+        .Some(r) => assert r == std.time.date(2027, 3, 31)?,
+        .None => assert false,
+    }
+}
+
+test "add_offset negative across year" {
+    let d: std.time.Date = std.time.date(2027, 1, 15)?
+    match add_offset(d, -15) {
+        .Some(r) => assert r == std.time.date(2026, 12, 31)?,
+        .None => assert false,
+    }
+}
+
+test "add_offset leap day" {
+    let d: std.time.Date = std.time.date(2024, 2, 28)?
+    match add_offset(d, 1) {
+        .Some(r) => assert r == std.time.date(2024, 2, 29)?,
+        .None => assert false,
+    }
+}
+
+test "add_offset overflow returns None" {
+    let d: std.time.Date = std.time.date(1970, 1, 1)?
+    assert add_offset(d, 9000000000000000000i64) is .None
+}
+
+test "format_date_display renders" {
+    let d: std.time.Date = std.time.date(2027, 1, 15)?
+    assert format_date_display(d) == "Fri, 15 Jan 2027"
+}
+
+test "format_date_display single_digit_day" {
+    let d: std.time.Date = std.time.date(2025, 1, 1)?
+    assert format_date_display(d) == "Wed, 1 Jan 2025"
+}
+
+test "format_date_display december" {
+    let d: std.time.Date = std.time.date(2027, 12, 31)?
+    assert format_date_display(d) == "Fri, 31 Dec 2027"
+}
+
+test "format_result positive" {
+    let selected: std.time.Date = std.time.date(2027, 1, 15)?
+    match format_result(selected, 75) {
+        .Some(t) => assert t == "Fri, 15 Jan 2027\n+75d\nWed, 31 Mar 2027",
+        .None => assert false,
+    }
+}
+
+test "format_result negative" {
+    let selected: std.time.Date = std.time.date(2027, 1, 15)?
+    match format_result(selected, -5) {
+        .Some(t) => assert t == "Fri, 15 Jan 2027\n-5d\nSun, 10 Jan 2027",
+        .None => assert false,
+    }
+}
+
+test "format_result singular day" {
+    let selected: std.time.Date = std.time.date(2027, 1, 15)?
+    match format_result(selected, 1) {
+        .Some(t) => assert t == "Fri, 15 Jan 2027\n+1d\nSat, 16 Jan 2027",
+        .None => assert false,
+    }
+}
+
+test "format_result overflow returns None" {
+    let selected: std.time.Date = std.time.date(1970, 1, 1)?
+    assert format_result(selected, 9000000000000000000i64) is .None
+}
+
+test "month_view january 2027" {
+    let d: std.time.Date = std.time.date(2027, 1, 15)?
+    let mv: MonthView = month_view(d) ?? default_month_view()
+    assert mv.year == 2027i32
+    assert mv.month == 1u8
+    assert mv.days == 31u8
+    // Jan 1 2027 is a Friday. Sunday-first: Sun(0) Mon(1) Tue(2) Wed(3) Thu(4) Fri(5) -> 5 leading blanks
+    assert mv.leading == 5u64
+}
+
+test "month_view february 2024 leap" {
+    let d: std.time.Date = std.time.date(2024, 2, 15)?
+    let mv: MonthView = month_view(d) ?? default_month_view()
+    assert mv.days == 29u8
+}
+
+test "month_view sunday first day of month" {
+    // Dec 1 2024 is a Sunday
+    let d: std.time.Date = std.time.date(2024, 12, 1)?
+    let mv: MonthView = month_view(d) ?? default_month_view()
+    assert mv.leading == 0u64
+}
+
+test "month_calendar today and selected same day" {
+    let d: std.time.Date = std.time.date(2027, 1, 15)?
+    let today: std.time.Date = std.time.date(2027, 1, 15)?
+    let selected: std.time.Date = std.time.date(2027, 1, 15)?
+    let cells: Vec<DayCell> = month_calendar(d, today, selected)
+    assert cells.len() % 7u64 == 0u64
+    let found: bool = false
+    let i: u64 = 0
+    while i < cells.len() {
+        let c: DayCell = cells[i]
+        if c.day == 15u8 && c.is_today && c.is_selected {
+            found = true
+        }
+        i += 1
+    }
+    assert found
+}
+
+test "month_calendar different today and selected" {
+    let d: std.time.Date = std.time.date(2027, 1, 15)?
+    let today: std.time.Date = std.time.date(2027, 1, 10)?
+    let selected: std.time.Date = std.time.date(2027, 1, 20)?
+    let cells: Vec<DayCell> = month_calendar(d, today, selected)
+    let today_found: bool = false
+    let sel_found: bool = false
+    let i: u64 = 0
+    while i < cells.len() {
+        let c: DayCell = cells[i]
+        if c.day == 10u8 && c.is_today {
+            today_found = true
+        }
+        if c.day == 20u8 && c.is_selected {
+            sel_found = true
+        }
+        i += 1
+    }
+    assert today_found
+    assert sel_found
+}
+
+test "month_calendar_view leading blanks are empty" {
+    // Jan 2027: Jan 1 is Friday -> 5 leading blanks Sunday-first
+    let mv: MonthView = MonthView { year: 2027i32, month: std.time.Month(1u8), leading: 5u64, days: 31u8 }
+    let today: std.time.Date = std.time.date(2027, 1, 15)?
+    let selected: std.time.Date = std.time.date(2027, 1, 15)?
+    let cells: Vec<DayCell> = month_calendar_view(mv, today, selected)
+    let i: u64 = 0
+    while i < 5u64 {
+        let c: DayCell = cells[i]
+        assert c.day == 1u8
+        assert !c.is_today
+        assert !c.is_selected
+        i += 1
+    }
+    // First real day (Jan 1) is at index 5
+    let c: DayCell = cells[5]
+    assert c.day == 1u8
+}
+
+test "prev_month january rolls back to december" {
+    let mv: MonthView = MonthView { year: 2027i32, month: std.time.Month(1u8), leading: 0u64, days: 31u8 }
+    let prev: MonthView = prev_month(mv) ?? default_month_view()
+    assert prev.year == 2026i32
+    assert prev.month == 12u8
+}
+
+test "prev_month march stays in same year" {
+    let mv: MonthView = MonthView { year: 2027i32, month: std.time.Month(3u8), leading: 0u64, days: 31u8 }
+    let prev: MonthView = prev_month(mv) ?? default_month_view()
+    assert prev.year == 2027i32
+    assert prev.month == 2u8
+}
+
+test "next_month december rolls forward to january" {
+    let mv: MonthView = MonthView { year: 2027i32, month: std.time.Month(12u8), leading: 0u64, days: 31u8 }
+    let nxt: MonthView = next_month(mv) ?? default_month_view()
+    assert nxt.year == 2028i32
+    assert nxt.month == 1u8
+}
+
+test "next_month january stays in same year" {
+    let mv: MonthView = MonthView { year: 2027i32, month: std.time.Month(1u8), leading: 0u64, days: 31u8 }
+    let nxt: MonthView = next_month(mv) ?? default_month_view()
+    assert nxt.year == 2027i32
+    assert nxt.month == 2u8
+}

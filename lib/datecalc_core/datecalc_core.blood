@@ -1,0 +1,179 @@
+namespace datecalc_core
+
+/// Default date offset in days.
+pub const DEFAULT_OFFSET: i64 = 75
+
+/// Parse a whole-number offset (optional leading `+` or `-`).
+/// Returns `.None` for empty input, decimals, junk, double signs,
+/// sign alone, surrounding whitespace, or `i64` overflow.
+pub fn parse_offset(s: str) -> Option<i64> {
+    try {
+        .Some(std.num.parse_i64(s)?)
+    } catch {
+        _ => .None,
+    }
+}
+
+/// Strict `YYYY-MM-DD` date parse.
+pub fn parse_date(s: str) -> Option<std.time.Date> {
+    try {
+        .Some(std.time.parse_date(s)?)
+    } catch {
+        _ => .None,
+    }
+}
+
+/// Strict `YYYY-MM` month parse.
+pub fn parse_month(s: str) -> Option<MonthView> {
+    try {
+        let parts: Vec<str> = std.text.splitn(s, "-", 2u64)
+        if parts.len() != 2u64 { fail std.Malformed { at: 0u64 } }
+        let year: i32 = std.num.parse_i32(parts[0])?
+        let month: u8 = std.num.parse_u8(parts[1])?
+        let m: std.time.Month = std.time.Month.check(month)?
+        let d: std.time.Date = std.time.date(year, m, std.time.Day(1u8))?
+        month_view(d)
+    } catch {
+        _ => .None
+    }
+}
+
+/// Add `offset` days to `d` (negative moves backward). Checked: `.None` on overflow.
+pub fn add_offset(d: std.time.Date, offset: i64) -> Option<std.time.Date> {
+    std.time.add_days_checked(d, offset)
+}
+
+/// Format a date as `"Fri, 1 Jan 2027"`: weekday (short), day without a leading
+/// zero, abbreviated month, full year. Human-readable for display; not ISO.
+pub fn format_date_display(d: std.time.Date) -> str {
+    "${std.time.weekday_short(std.time.weekday(d))}, ${d.day.to_u64()} ${std.time.month_short(d.month)} ${d.year}"
+}
+
+/// Format `"Fri, 1 Jan 2027\n+75d\nWed, 17 Mar 2027"` — three closely spaced
+/// lines: start date, signed abbreviated offset, output date (negative uses
+/// `"-10d"`; zero is `"+0d"`). `.None` when the result overflows the calendar.
+pub fn format_result(selected: std.time.Date, offset: i64) -> Option<str> {
+    match add_offset(selected, offset) {
+        .None => .None,
+        .Some(target) => {
+            let sign: str = if offset >= 0i64 { "+" } else { "-" }
+            let abs: u64 = if offset >= 0i64 { offset.to_u64() } else { (0i64 - offset).to_u64() }
+            .Some("${format_date_display(selected)}\n${sign}${abs}d\n${format_date_display(target)}")
+        },
+    }
+}
+
+/// `YYYY-MM` rendered from a `MonthView`, for hidden month inputs.
+pub fn month_value(mv: MonthView) -> str {
+    "${mv.year}-${mv.month.to_u64()}"
+}
+
+/// Shift `mv` back one month, rolling the year back at January.
+pub fn prev_month(mv: MonthView) -> Option<MonthView> {
+    try {
+        let (y, m): (i32, i64) = if mv.month == 1u8 {
+            (mv.year - 1i32, 12i64)
+        } else {
+            (mv.year, mv.month.to_i64() - 1i64)
+        }
+        let d: std.time.Date = std.time.date(y, std.time.Month(m.to_u8()), std.time.Day(1u8))?
+        month_view(d)
+    } catch {
+        _ => .None
+    }
+}
+
+/// Shift `mv` forward one month, rolling the year forward at December.
+pub fn next_month(mv: MonthView) -> Option<MonthView> {
+    try {
+        let (y, m): (i32, i64) = if mv.month == 12u8 {
+            (mv.year + 1i32, 1i64)
+        } else {
+            (mv.year, mv.month.to_i64() + 1i64)
+        }
+        let d: std.time.Date = std.time.date(y, std.time.Month(m.to_u8()), std.time.Day(1u8))?
+        month_view(d)
+    } catch {
+        _ => .None
+    }
+}
+
+/// Sunday-first calendar month view for the month containing `d`.
+/// `.None` only if the date is out of civil range (never for a real `today`).
+pub struct MonthView {
+    pub year: i32,
+    pub month: std.time.Month,
+    pub leading: u64,
+    pub days: u8,
+}
+
+/// One cell of a month calendar grid.
+@derive(std.Eq)
+pub struct DayCell {
+    pub day: std.time.Day,
+    pub is_today: bool,
+    pub is_selected: bool,
+}
+
+/// Build a Sunday-first grid for `d`'s month, flagging `today` and `selected`.
+pub fn month_calendar(d: std.time.Date, today: std.time.Date, selected: std.time.Date) -> Vec<DayCell> {
+    let mv: MonthView = month_view(d) ?? default_month_view()
+    month_calendar_view(mv, today, selected)
+}
+
+/// Build a Sunday-first grid for the month described by `mv`, flagging `today`
+/// and `selected`. Padded to full weeks.
+pub fn month_calendar_view(mv: MonthView, today: std.time.Date, selected: std.time.Date) -> Vec<DayCell> {
+    let cells: Vec<DayCell> = Vec.new()
+    let i: u64 = 0
+    while i < mv.leading {
+        cells.push(DayCell { day: std.time.Day(1u8), is_today: false, is_selected: false })
+        i += 1
+    }
+    let n: u64 = 1u64
+    while n <= mv.days.to_u64() {
+        let day: std.time.Day = std.time.Day(n.to_u8())
+        cells.push(DayCell {
+            day: day,
+            is_today: mv.year == today.year && mv.month == today.month && day == today.day,
+            is_selected: mv.year == selected.year && mv.month == selected.month && day == selected.day,
+        })
+        n += 1u64
+    }
+    while cells.len() % 7u64 != 0u64 {
+        cells.push(DayCell { day: std.time.Day(1u8), is_today: false, is_selected: false })
+    }
+    cells
+}
+
+/// Sunday-first month stats for the month containing `d`.
+pub fn month_view(d: std.time.Date) -> Option<MonthView> {
+    try {
+        let year: i32 = d.year
+        let month: std.time.Month = d.month
+        let days: u8 = std.time.days_in_month(year, month)
+        let first: std.time.Date = std.time.date(year, month, 1)?
+        let wd: std.time.Weekday = std.time.weekday(first)
+        .Some(MonthView { year: year, month: month, leading: weekday_index(wd), days: days })
+    } catch {
+        _ => .None
+    }
+}
+
+/// A safe default month view (January 1970).
+pub fn default_month_view() -> MonthView {
+    MonthView { year: 1970i32, month: std.time.Month(1u8), leading: 0u64, days: 31u8 }
+}
+
+/// Weekday to Sunday-first index (Sun=0 .. Sat=6).
+fn weekday_index(w: std.time.Weekday) -> u64 {
+    match w {
+        .Sun => 0u64,
+        .Mon => 1u64,
+        .Tue => 2u64,
+        .Wed => 3u64,
+        .Thu => 4u64,
+        .Fri => 5u64,
+        .Sat => 6u64,
+    }
+}

@@ -80,6 +80,46 @@ curl -sD - http://127.0.0.1:8080/style.css   # 200, text/css
 curl -sD - http://127.0.0.1:8080/nope   # 404
 ```
 
+## Date calc
+
+`app/datecalc` is a server-rendered date calculator. It presents a Sunday-first month calendar grid for the
+current month, an offset number field (default 75, negative values accepted), and prints the result of
+`selected date + offset` in a large font above the calendar. Clicking a day selects it (and re-targets the
+calendar to that day's month); Prev/Next buttons navigate between months. Weekends (Sat/Sun) are shown in red.
+All date logic lives in the tested library `lib/datecalc_core`; the HTTP layer is a thin renderer over it.
+Assets (Open Props tokens + custom CSS) are embedded with no runtime filesystem access.
+
+```sh
+# regenerate embedded assets (also done by make check/test/datecalc)
+make gen-assets
+
+# run in-process (blood run)
+blood run datecalc.main
+# open http://127.0.0.1:8080/
+
+# build a static musl binary at the repo root (gitignored via /datecalc)
+make datecalc
+./datecalc            # listens on 0.0.0.0:8080
+PORT=9090 ./datecalc  # listens on 0.0.0.0:9090
+```
+
+The server binds `0.0.0.0` on the `PORT` env var, defaulting to `8080`.
+Routes: `GET /` (server-rendered calculator), `/style.css`, `/open-props.css`; everything else is `404`.
+Query params on `GET /`: `date` (selected date, YYYY-MM-DD), `pick` (day clicked, YYYY-MM-DD),
+`month` (viewed month, YYYY-M), `nav` (`prev`/`next`), `offset` (days, default 75).
+
+Verify the static binary:
+```sh
+file datecalc          # statically linked ELF
+ldd datecalc           # not a dynamic executable
+ss -ltn | grep datecalc  # 0.0.0.0:8080
+curl -s http://127.0.0.1:8080/          # calculator page
+curl -s 'http://127.0.0.1:8080/?pick=2025-01-15&offset=-10'  # pick a day + offset
+curl -s 'http://127.0.0.1:8080/?month=2025-1&nav=next'  # navigate to February
+curl -sD - http://127.0.0.1:8080/style.css   # 200, text/css
+curl -sD - http://127.0.0.1:8080/nope   # 404
+```
+
 ## Conventions
 
 - Package name == folder name, lowercase `snake_case`.

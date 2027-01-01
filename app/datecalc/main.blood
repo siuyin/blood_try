@@ -1,0 +1,353 @@
+namespace datecalc
+
+/// Renders the date calculator page as an `http.App`.
+/// `GET /` shows a Sunday-first month calendar grid with an offset field;
+/// clicking a day or the Calculate button submits the form to `/`.
+/// Prev/Next buttons navigate between months.
+pub layer WebApp: http.App needs { std.sys.Clock } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(http.Method.Get, "/", 0u32)?
+        let i: u64 = 0
+        while i < ASSETS.len() {
+            let a: EmbeddedAsset = ASSETS[i]
+            b.add(http.Method.Get, a.path, (i + 1u64).to_u32())?
+            i += 1
+        }
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(res) {
+            return res
+        }
+        let rid: u32 = req.route_id()
+        if rid == 0u32 {
+            handle_index(req)
+        } else {
+            let a: EmbeddedAsset = ASSETS[(rid - 1u32).to_u64()]
+            http.Response {
+                status: 200u16,
+                content_type: a.content_type,
+                headers: "",
+                body: http.Body.Bytes(std.bytes.of_str(a.body)),
+            }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, WebApp } {
+        let code: u8 = try {
+            let port: u16 = port_from_env()?
+            std.sys.Stdio.eprintln("datecalc listening on http://0.0.0.0:${port}/")
+            http.serve_with(
+                port,
+                http.ServeOptions { addr: http.ANY_ADDR },
+                |_ms: u64| -> http.TickAction { http.TickAction.Continue },
+            )?
+            0u8
+        } catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("error: failed to serve HTTP")
+                1u8
+            }
+            _ => {
+                std.sys.Stdio.eprintln("error: failed to start HTTP server")
+                1u8
+            }
+        }
+        code
+    }
+}
+
+/// Resolves the listen port from the `PORT` environment variable, defaulting to `8080`.
+fn port_from_env() -> u16 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let raw: std.Option<str> = std.sys.Env.var("PORT")
+    let s: str = match raw {
+        .Some(v) => v,
+        .None => return 8080u16,
+    }
+    if s.is_empty() {
+        return 8080u16
+    }
+    let port: u16 = try {
+        std.num.parse_u16(s)?
+    } catch {
+        _ => 0u16
+    }
+    if port == 0u16 {
+        std.sys.Stdio.eprintln("error: PORT must be 1-65535, got: ${s}")
+        fail std.sys.io(std.sys.IoKind.Invalid, "PORT")
+    }
+    port
+}
+
+/// Handle `GET /`: read query params, compute, render HTML.
+fn handle_index(req: http.Request) -> http.Response needs { std.sys.Clock } {
+    let today: std.time.Date = {
+        let now: std.time.Timestamp = std.sys.Clock.wall()
+        std.time.utc(now).date
+    }
+
+    // --- viewed month (calendar grid) ---
+    // A clicked day (`pick`) re-targets the calendar to that day's month.
+    let pick_raw: Option<str> = query_param(req, "pick")
+    let pick: Option<std.time.Date> = match pick_raw {
+        .Some(s) => match datecalc_core.parse_date(s) {
+            .Some(d) => .Some(d),
+            .None => {
+                return resp(400u16, render_page(today, today, datecalc_core.DEFAULT_OFFSET, current_month_view(today), .None, .Some("Invalid date: ${escape_html(s)}")))
+            },
+        },
+        .None => .None,
+    }
+    let view_mv: datecalc_core.MonthView = match pick {
+        .Some(d) => datecalc_core.month_view(d) ?? current_month_view(today),
+        .None => {
+            let raw: Option<str> = query_param(req, "month")
+            match raw {
+                .Some(s) => match datecalc_core.parse_month(s) {
+                    .Some(mv) => mv,
+                    .None => {
+                        return resp(400u16, render_page(today, today, datecalc_core.DEFAULT_OFFSET, current_month_view(today), .None, .Some("Invalid month: ${escape_html(s)}")))
+                    },
+                },
+                .None => current_month_view(today),
+            }
+        }
+    }
+
+    // --- month navigation (prev/next) ---
+    let nav: Option<str> = query_param(req, "nav")
+    let view_mv: datecalc_core.MonthView = match nav {
+        .Some(s) if s == "prev" => match datecalc_core.prev_month(view_mv) {
+            .Some(mv) => mv,
+            .None => view_mv,
+        },
+        .Some(s) if s == "next" => match datecalc_core.next_month(view_mv) {
+            .Some(mv) => mv,
+            .None => view_mv,
+        },
+        .Some(_) => view_mv,
+        .None => view_mv,
+    }
+
+    // --- selected date ---
+    let selected: std.time.Date = match pick {
+        .Some(d) => d,
+        .None => {
+            let raw: Option<str> = query_param(req, "date")
+            match raw {
+                .Some(s) => match datecalc_core.parse_date(s) {
+                    .Some(d) => d,
+                    .None => {
+                        return resp(400u16, render_page(today, today, datecalc_core.DEFAULT_OFFSET, view_mv, .None, .Some("Invalid date: ${escape_html(s)}")))
+                    },
+                },
+                .None => today,
+            }
+        }
+    }
+
+    // --- offset ---
+    let offset: i64 = {
+        let raw: Option<str> = query_param(req, "offset")
+        match raw {
+            .Some(s) => {
+                match datecalc_core.parse_offset(s) {
+                    .Some(v) => v,
+                    .None => {
+                        return resp(400u16, render_page(today, today, datecalc_core.DEFAULT_OFFSET, view_mv, .None, .Some("Invalid offset: ${escape_html(s)}")))
+                    },
+                }
+            },
+            .None => datecalc_core.DEFAULT_OFFSET,
+        }
+    }
+
+    let result: Option<str> = datecalc_core.format_result(selected, offset)
+
+    resp(
+        if result is .None { 400u16 } else { 200u16 },
+        render_page(today, selected, offset, view_mv, result, .None),
+    )
+}
+
+/// Build an HTML `http.Response` with the given status and body.
+fn resp(status: u16, body: str) -> http.Response {
+    http.Response {
+        status: status,
+        content_type: "text/html; charset=utf-8",
+        headers: "",
+        body: http.Body.Bytes(std.bytes.of_str(body)),
+    }
+}
+
+/// Returns the month view for the month containing `today`.
+fn current_month_view(today: std.time.Date) -> datecalc_core.MonthView {
+    datecalc_core.month_view(today) ?? datecalc_core.default_month_view()
+}
+
+/// Escape HTML special characters in untrusted text before reflecting it.
+fn escape_html(s: str) -> str {
+    let r: str = std.text.replace(s, "&", "&amp;")
+    let r = std.text.replace(r, "<", "&lt;")
+    let r = std.text.replace(r, ">", "&gt;")
+    let r = std.text.replace(r, "\"", "&quot;")
+    std.text.replace(r, "'", "&#39;")
+}
+
+/// Render the full date calculator page.
+fn render_page(
+    today: std.time.Date,
+    selected: std.time.Date,
+    offset: i64,
+    view_mv: datecalc_core.MonthView,
+    result: Option<str>,
+    error: Option<str>,
+) -> str {
+    let cells: Vec<datecalc_core.DayCell> = datecalc_core.month_calendar_view(view_mv, today, selected)
+
+    let html: std.text.Builder = std.text.Builder.new()
+    html.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n")
+    html.push_str("  <meta charset=\"utf-8\">\n")
+    html.push_str("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    html.push_str("  <title>Date Calc</title>\n")
+    html.push_str("  <link rel=\"stylesheet\" href=\"/open-props.css\">\n")
+    html.push_str("  <link rel=\"stylesheet\" href=\"/style.css\">\n")
+    html.push_str("</head>\n<body>\n")
+    html.push_str("  <main class=\"card\">\n")
+    html.push_str("    <h1>Date Calc</h1>\n")
+
+    // Error message
+    match error {
+        .Some(msg) => {
+            html.push_str("    <div class=\"error\">")
+            html.push_str(msg)
+            html.push_str("</div>\n")
+        },
+        .None => {},
+    }
+
+    // Form: everything submits to GET /
+    html.push_str("    <form method=\"get\" action=\"/\">\n")
+    // Hidden fields preserve state across submits
+    html.push_str("      <input type=\"hidden\" name=\"date\" value=\"")
+    html.push_str(std.time.format_date(selected))
+    html.push_str("\">\n")
+    html.push_str("      <input type=\"hidden\" name=\"month\" value=\"")
+    html.push_str(datecalc_core.month_value(view_mv))
+    html.push_str("\">\n")
+
+    // Output panel: result + offset controls, visually separated from calendar
+    html.push_str("      <section class=\"output-panel\">\n")
+    html.push_str("        <div class=\"result\">")
+    match result {
+        .Some(r) => {
+            html.push_str(r)
+        },
+        .None => {
+            html.push_str("Result out of range")
+        },
+    }
+    html.push_str("</div>\n")
+
+    // Offset controls
+    html.push_str("        <div class=\"controls\">\n")
+    html.push_str("          <label>Offset (days): <input type=\"number\" name=\"offset\" value=\"")
+    html.push_str("${offset}")
+    html.push_str("\"></label>\n")
+    html.push_str("          <button type=\"submit\" class=\"calc-btn\">Calculate</button>\n")
+    html.push_str("        </div>\n")
+    html.push_str("      </section>\n")
+
+    // Calendar panel: month nav + calendar grid, visually separated from output
+    html.push_str("      <section class=\"calendar-panel\">\n")
+
+    // Month navigation
+    html.push_str("        <div class=\"month-nav\">\n")
+    html.push_str("          <button type=\"submit\" name=\"nav\" value=\"prev\" class=\"nav-btn\">&lt;</button>\n")
+    html.push_str("          <span class=\"month-label\">")
+    html.push_str(std.time.month_long(view_mv.month))
+    html.push_str(" ")
+    html.push_str("${view_mv.year}")
+    html.push_str("</span>\n")
+    html.push_str("          <button type=\"submit\" name=\"nav\" value=\"next\" class=\"nav-btn\">&gt;</button>\n")
+    html.push_str("        </div>\n")
+
+    // Calendar grid inside the same form so day buttons submit `pick`
+    html.push_str("        <table class=\"calendar\">\n")
+    html.push_str("          <thead>\n            <tr>\n")
+    let wd: [str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    let wi: u64 = 0
+    while wi < 7u64 {
+        if wi == 0u64 || wi == 6u64 {
+            html.push_str("          <th class=\" weekend\">")
+        } else {
+            html.push_str("          <th>")
+        }
+        html.push_str(wd[wi])
+        html.push_str("</th>\n")
+        wi += 1
+    }
+    html.push_str("        </tr>\n      </thead>\n      <tbody>\n")
+
+    let row_count: u64 = cells.len() / 7u64
+    let r: u64 = 0
+    while r < row_count {
+        html.push_str("        <tr>\n")
+        let c: u64 = 0
+        while c < 7u64 {
+            let idx: u64 = r * 7u64 + c
+            let cell: datecalc_core.DayCell = cells[idx]
+            html.push_str("          <td>\n")
+            if idx < view_mv.leading || idx >= view_mv.leading + view_mv.days.to_u64() {
+                html.push_str("            <div class=\"empty\"></div>\n")
+            } else {
+                let day_date: std.time.Date = try {
+                    std.time.date(view_mv.year, view_mv.month, cell.day)?
+                } catch {
+                    _ => today
+                }
+                let date_str: str = std.time.format_date(day_date)
+                let cls_sel: str = if cell.is_selected { " selected" } else { "" }
+                let cls_today: str = if cell.is_today { " today" } else { "" }
+                let cls_sun: str = if c == 0u64 { " sun" } else { "" }
+                let cls_sat: str = if c == 6u64 { " sat" } else { "" }
+                let final_cls: str = "day${cls_sel}${cls_today}${cls_sun}${cls_sat}"
+                html.push_str("            <button type=\"submit\" name=\"pick\" value=\"")
+                html.push_str(date_str)
+                html.push_str("\" class=\"")
+                html.push_str(final_cls)
+                html.push_str("\">")
+                html.push_str("${cell.day.to_u64()}")
+                html.push_str("</button>\n")
+            }
+            html.push_str("          </td>\n")
+            c += 1
+        }
+        html.push_str("        </tr>\n")
+        r += 1
+    }
+
+    html.push_str("        </tbody>\n        </table>\n      </section>\n    </form>\n  </main>\n</body>\n</html>\n")
+
+    html.finish()
+}
+
+/// Read a query parameter by name from the request.
+fn query_param(req: http.Request, name: str) -> Option<str> {
+    let raw: [u8] = req.query()
+    if raw.len() == 0u64 { return .None }
+    let s: str = std.bytes.to_str(raw) ?? ""
+    let pairs: Vec<str> = std.text.splitn(s, "&", 100u64)
+    let i: u64 = 0
+    while i < pairs.len() {
+        let pair: str = pairs[i]
+        let kv: Vec<str> = std.text.splitn(pair, "=", 2u64)
+        if kv.len() == 2u64 && kv[0] == name {
+            return .Some(kv[1].clone())
+        }
+        i += 1
+    }
+    .None
+}
