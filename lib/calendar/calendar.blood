@@ -168,7 +168,7 @@ fn pad10(u: u64) -> str {
 
 /// Assemble a multi-page PDF document from page content streams.
 /// All pages share the same MediaBox dimensions and two base-14 fonts:
-/// /F1 Times-Bold (title, weekday headers, day numbers) and /F2 Times-Roman (reserved).
+/// /F1 Times-Bold (weekday headers, day numbers) and /F2 Helvetica-Bold (calendar title, sans-serif).
 pub fn pdf_document(pages: Vec<str>, page_w: f32, page_h: f32) -> str {
     let parts: Vec<str> = Vec.new()
     let off: u64 = 0u64
@@ -231,10 +231,10 @@ pub fn pdf_document(pages: Vec<str>, page_w: f32, page_h: f32) -> str {
     parts.push("${f1_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>\nendobj\n")
     off += "${f1_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>\nendobj\n".len()
 
-    // Font object: Times-Roman (/F2)
+    // Font object: Helvetica-Bold (/F2) - sans-serif title font
     obj_starts.push(off)
-    parts.push("${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>\nendobj\n")
-    off += "${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>\nendobj\n".len()
+    parts.push("${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n")
+    off += "${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n".len()
 
     // XREF
     let xref_start: u64 = off
@@ -318,7 +318,7 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     let title_x: f32 = ox + (page_w - title_w) / 2.0
     // Title baseline ≈ 42px from top of reference
     let title_y: f32 = oy + page_h - 42.0 * s
-    parts.push(pdf_text(title_x, title_y, title, "F1", title_size))
+    parts.push(pdf_text(title_x, title_y, title, "F2", title_size))
 
     // ---- Weekday headers: bold serif (F1), black, just above grid top ----
     // Headers are always black; weekend coloring applies only to day numbers.
