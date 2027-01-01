@@ -1,0 +1,74 @@
+/* Minimalist modern styling built on Open Props CSS variables.
+   Light/dark via prefers-color-scheme. No Open Props normalize. */
+
+:root {
+  --bg: var(--gray-0);
+  --surface: var(--gray-1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--gray-9);
+    --surface: var(--gray-10);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--gray-11);
+  display: grid;
+  place-items: center;
+}
+
+.card {
+  background: var(--surface);
+  padding: var(--size-8);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-3);
+  text-align: center;
+  width: min(100% - var(--size-6), 480px);
+}
+
+h1 {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-9);
+  font-weight: var(--font-weight-600);
+  color: var(--gray-12);
+  margin: 0 0 var(--size-4) 0;
+  letter-spacing: var(--font-spacing-tighter);
+}
+
+.subtitle {
+  color: var(--gray-8);
+  font-size: var(--font-size-2);
+  margin: 0 0 var(--size-6) 0;
+  line-height: var(--line-height-2);
+}
+
+button {
+  background: var(--gray-12);
+  color: #fff;
+  border: none;
+  padding: var(--size-2) var(--size-5);
+  border-radius: var(--radius-2);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-500);
+  cursor: pointer;
+  transition: background var(--ease-2) var(--duration-100);
+}
+
+button:hover {
+  background: var(--gray-11);
+}

@@ -1,0 +1,78 @@
+namespace web_hello
+
+/// Serves the assets embedded in `assets_gen.blood` as an `http.App`.
+/// Every route answers `GET` with the embedded bytes and the right `Content-Type`;
+/// anything else falls through to `http.unmatched_response` (404).
+pub layer WebApp: http.App {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        let i: u64 = 0
+        while i < ASSETS.len() {
+            let a: EmbeddedAsset = ASSETS[i]
+            b.add(http.Method.Get, a.path, i.to_u32())?
+            i += 1
+        }
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(res) {
+            return res
+        }
+        let rid: u32 = req.route_id()
+        let a: EmbeddedAsset = ASSETS[rid.to_u64()]
+        http.Response {
+            status: 200u16,
+            content_type: a.content_type,
+            headers: "",
+            body: http.Body.Bytes(std.bytes.of_str(a.body)),
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, WebApp } {
+        let code: u8 = try {
+            let port: u16 = port_from_env()?
+            std.sys.Stdio.eprintln("web_hello listening on http://0.0.0.0:${port}/")
+            http.serve_with(
+                port,
+                http.ServeOptions { addr: http.ANY_ADDR },
+                |_ms: u64| -> http.TickAction { http.TickAction.Continue },
+            )?
+            0u8
+        } catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("error: failed to serve HTTP")
+                1u8
+            }
+            _ => {
+                std.sys.Stdio.eprintln("error: failed to start HTTP server")
+                1u8
+            }
+        }
+        code
+    }
+}
+
+/// Resolves the listen port from the `PORT` environment variable, defaulting to `8080`.
+/// An unparseable, zero, or out-of-range `PORT` fails with `std.sys.IoError`, which
+/// `main` turns into exit status `1`.
+fn port_from_env() -> u16 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let raw: std.Option<str> = std.sys.Env.var("PORT")
+    let s: str = match raw {
+        .Some(v) => v,
+        .None => return 8080u16,
+    }
+    if s.is_empty() {
+        return 8080u16
+    }
+    let port: u16 = try {
+        std.num.parse_u16(s)?
+    } catch {
+        _ => 0u16
+    }
+    if port == 0u16 {
+        std.sys.Stdio.eprintln("error: PORT must be 1-65535, got: ${s}")
+        fail std.sys.io(std.sys.IoKind.Invalid, "PORT")
+    }
+    port
+}

@@ -1,0 +1,15 @@
+.PHONY: gen-assets check test web-hello
+
+# Regenerate committed assets_gen.blood for every app that has an assets/ directory.
+gen-assets:
+	blood run tools/gen_assets.blood
+
+check: gen-assets
+	blood check
+
+test: gen-assets
+	blood test
+
+# Build a static musl binary at the repo root.
+web-hello: gen-assets
+	blood build --release web_hello.main --target x86_64-unknown-linux-musl -o web_hello

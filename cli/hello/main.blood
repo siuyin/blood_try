@@ -2,8 +2,10 @@ namespace hello
 
 pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Stdio.write_out(greet.hello("world"))?
+    std.sys.Stdio.write_out(greet.bye("world"))?
 }
 
 test "greets via lib" {
     assert greet.hello("ada") == "hello, ada\n"
+    assert greet.bye("ada") == "bye, ada\n"
 }

@@ -18,6 +18,10 @@ dist/
 # Throwaway experiments
 scratch/
 
+# Static binaries built at repo root
+/hello
+/web_hello
+
 # Runtime data and logs
 *.db
 *.db-shm

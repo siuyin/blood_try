@@ -8,5 +8,8 @@ Workspace {
     grants: [
         // Grant shared transitive caps needed by common deps (e.g. http).
         // Each package still declares its own deps/caps in package.blood.
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["http", "tls"], source: .Blood, caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
     ]
 }
