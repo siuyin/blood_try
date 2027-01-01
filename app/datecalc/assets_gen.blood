@@ -89,7 +89,7 @@ body {
   width: min(100% - var(--size-4), 600px);
 }
 
-@media (min-width: 800px) {
+@media (min-width: 560px) {
   .card {
     width: min(100% - var(--size-4), 960px);
   }
@@ -167,7 +167,7 @@ form {
   gap: var(--size-fluid-2);
 }
 
-@media (min-width: 800px) {
+@media (min-width: 560px) {
   form {
     display: grid;
     grid-template-columns: minmax(17rem, 1fr) minmax(0, 1.15fr);
