@@ -168,7 +168,7 @@ fn pad10(u: u64) -> str {
 
 /// Assemble a multi-page PDF document from page content streams.
 /// All pages share the same MediaBox dimensions and two base-14 fonts:
-/// /F1 Times-Bold (title, day numbers) and /F2 Times-Roman (weekday headers).
+/// /F1 Times-Bold (title, weekday headers, day numbers) and /F2 Times-Roman (reserved).
 pub fn pdf_document(pages: Vec<str>, page_w: f32, page_h: f32) -> str {
     let parts: Vec<str> = Vec.new()
     let off: u64 = 0u64
@@ -320,9 +320,9 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     let title_y: f32 = oy + page_h - 42.0 * s
     parts.push(pdf_text(title_x, title_y, title, "F1", title_size))
 
-    // ---- Weekday headers: regular serif (F2), black, smaller, just above grid top ----
+    // ---- Weekday headers: bold serif (F1), black, just above grid top ----
     // Headers are always black; weekend coloring applies only to day numbers.
-    let header_size: f32 = 11.0 * s
+    let header_size: f32 = 13.0 * s
     // Header baseline just above grid top line (3px gap)
     let header_y: f32 = grid_top + 3.0 * s
     parts.push(pdf_set_gray(0.0))
@@ -335,7 +335,7 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
         let hname: str = weekday_name(w)
         let h_w: f32 = (hname.len().to_f32()) * header_size * 0.55
         let h_x: f32 = grid_left + c.to_f32() * cell_w + (cell_w - h_w) / 2.0
-        parts.push(pdf_text(h_x, header_y, hname, "F2", header_size))
+        parts.push(pdf_text(h_x, header_y, hname, "F1", header_size))
         c += 1u64
     }
 

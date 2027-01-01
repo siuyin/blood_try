@@ -125,9 +125,8 @@ test "render_month_panel landscape mediabox" {
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.starts_with("BT")
     assert pdf.contains("/F1")
-    assert pdf.contains("/F2")   // weekday headers use regular serif (F2)
     assert pdf.contains("ET")
-    // Title uses large bold serif font
+    // Title and weekday headers both use bold serif font (F1)
     assert pdf.contains("F1")
     assert pdf.contains("February 2027")
 }
@@ -254,11 +253,11 @@ test "render_year_view stacked_panel_y helper" {
 }
 // --- New layout tests matching the February 2027 reference ---
 
-test "render_month_panel weekday headers use regular serif F2" {
+test "render_month_panel weekday headers use bold serif F1" {
     let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
-    // Weekday headers use Times-Roman (F2), not the bold title/day font (F1)
-    assert pdf.contains("/F2")
+    // Weekday headers now use Times-Bold (F1), same as title/day numbers
+    assert pdf.contains("/F1")
     assert pdf.contains("Sunday")
     assert pdf.contains("Monday")
     assert pdf.contains("Saturday")
@@ -291,7 +290,8 @@ test "render_month_panel mini-calendar weekday initials" {
     let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // Reference mini layout has no weekday initials row.
-    assert pdf.contains("F2")
+    // Main-month weekday headers now use bold serif (F1).
+    assert pdf.contains("F1")
     assert pdf.contains("Monday")
     assert pdf.contains("Tuesday")
     assert pdf.contains("Wednesday")
