@@ -122,7 +122,8 @@ pub fn month_calendar(d: std.time.Date, today: std.time.Date, selected: std.time
 }
 
 /// Build a Sunday-first grid for the month described by `mv`, flagging `today`
-/// and `selected`. Padded to full weeks.
+/// and `selected`. Padded to full weeks and at least 6 rows (42 cells) so that
+/// prev/next month navigation keeps a consistent table height.
 pub fn month_calendar_view(mv: MonthView, today: std.time.Date, selected: std.time.Date) -> Vec<DayCell> {
     let cells: Vec<DayCell> = Vec.new()
     let i: u64 = 0
@@ -140,7 +141,12 @@ pub fn month_calendar_view(mv: MonthView, today: std.time.Date, selected: std.ti
         })
         n += 1u64
     }
+    // Pad to full weeks
     while cells.len() % 7u64 != 0u64 {
+        cells.push(DayCell { day: std.time.Day(1u8), is_today: false, is_selected: false })
+    }
+    // Ensure at least 6 rows (42 cells) so every month has the same grid height.
+    while cells.len() < 42u64 {
         cells.push(DayCell { day: std.time.Day(1u8), is_today: false, is_selected: false })
     }
     cells

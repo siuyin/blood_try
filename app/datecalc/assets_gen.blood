@@ -309,12 +309,18 @@ button.nav-btn:hover {
   padding: var(--size-1);
 }
 
-.calendar tbody td.empty {
+/* Empty cells in calendar grid: same block height as day buttons so rows are uniform */
+.calendar tbody td .empty {
+  display: block;
+  width: 100%;
   background: transparent;
+  block-size: var(--size-fluid-1);
 }
 
+/* Day buttons: fixed compact height, padding only horizontal */
 button.day {
-  padding: var(--size-fluid-1);
+  block-size: var(--size-fluid-1);
+  padding: 0 var(--size-1);
   font-size: var(--font-size-fluid-0);
   width: 100%;
   background: transparent;
@@ -322,6 +328,9 @@ button.day {
   border: 1px solid transparent;
   min-width: 0;
   border-radius: var(--radius-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 button.day:hover {
