@@ -508,3 +508,58 @@ pub fn render_year_view(year: i32, opts: RenderOptions) -> str fails { std.Malfo
 
     pdf_document(pages, page_w, page_h)
 }
+
+
+// === Layout: 12-month booklet (6 A4 sides) ===
+
+/// Render one side of the booklet: two month panels stacked on an A4 page.
+/// Side page numbers are 1-based month numbers; 0 means a blank slot.
+/// Rotated sides are wrapped in a 180-degree transform and use swapped
+/// pre-transform slots so the visible top/bottom pages remain top_page/bottom_page.
+pub fn render_booklet_side(year: i32, opts: RenderOptions, side: booklet.BookletSide) -> str fails { std.Malformed } {
+    let scale: f32 = 0.7296
+    let panel_w: f32 = 792.0 * scale
+    let panel_h: f32 = 540.0 * scale
+    let panel_x: f32 = 8.31
+    let top_y: f32 = 436.3
+    let bottom_y: f32 = 15.3
+
+    let parts: Vec<str> = Vec.new()
+    if side.rotated {
+        parts.push("q\n-1 0 0 -1 595.276 841.89 cm\n")
+        if side.bottom_page > 0u64 {
+            let m: std.time.Month = std.time.Month(side.bottom_page.to_u8())
+            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, top_y, scale)?)
+        }
+        if side.top_page > 0u64 {
+            let m: std.time.Month = std.time.Month(side.top_page.to_u8())
+            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, bottom_y, scale)?)
+        }
+        parts.push("Q\n")
+    } else {
+        if side.top_page > 0u64 {
+            let m: std.time.Month = std.time.Month(side.top_page.to_u8())
+            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, top_y, scale)?)
+        }
+        if side.bottom_page > 0u64 {
+            let m: std.time.Month = std.time.Month(side.bottom_page.to_u8())
+            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, bottom_y, scale)?)
+        }
+    }
+    std.text.join(parts, "")
+}
+
+/// Render a 12-month booklet as 6 A4 sides, imposed for duplex folding.
+/// Even sides are upright with (top, bottom) month pairs:
+/// (2,11), (4,9), (6,7). Odd sides are rotated 180 degrees with visual pairs:
+/// (1,12), (3,10), (5,8). Moon phases are not rendered.
+pub fn render_year_booklet(year: i32, opts: RenderOptions) -> str fails { std.Malformed } {
+    let plan: Vec<booklet.BookletSide> = booklet.booklet_plan(12u64)
+    let pages: Vec<str> = Vec.new()
+    let i: u64 = 0u64
+    while i < plan.len() {
+        pages.push(render_booklet_side(year, opts, plan[i])?)
+        i += 1u64
+    }
+    pdf_document(pages, 595.276, 841.89)
+}

@@ -292,3 +292,32 @@ test "render_month_panel weekend day numbers red in color mode" {
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     assert pdf.contains("1.0 0.0 0.0 rg")
 }
+
+test "render_year_booklet six_a4_pages_with_all_months" {
+    let opts: RenderOptions = RenderOptions { color: false }
+    let pdf: str = render_year_booklet(2027, opts)?
+    assert pdf.starts_with("%PDF-1.4")
+    assert pdf.contains("%%EOF")
+    let page_count: u64 = pdf.count("/Type /Page") - 1u64
+    assert page_count == 6u64
+    assert pdf.contains("MediaBox [0 0 595.276 841.89]")
+    assert pdf.contains("January 2027")
+    assert pdf.contains("February 2027")
+    assert pdf.contains("March 2027")
+    assert pdf.contains("April 2027")
+    assert pdf.contains("May 2027")
+    assert pdf.contains("June 2027")
+    assert pdf.contains("July 2027")
+    assert pdf.contains("August 2027")
+    assert pdf.contains("September 2027")
+    assert pdf.contains("October 2027")
+    assert pdf.contains("November 2027")
+    assert pdf.contains("December 2027")
+}
+
+test "render_year_booklet has_three_rotated_sides" {
+    let opts: RenderOptions = RenderOptions { color: false }
+    let pdf: str = render_year_booklet(2027, opts)?
+    let rot: u64 = pdf.count("-1 0 0 -1 595.276 841.89 cm")
+    assert rot == 3u64
+}

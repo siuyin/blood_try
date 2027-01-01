@@ -1,0 +1,94 @@
+namespace booklet
+
+test "padded_count_1_to_4" {
+    let n: u64 = 1u64
+    let r: u64 = padded_count(n)
+    assert r == 4u64
+}
+
+test "padded_count_4_to_4" {
+    let n: u64 = 4u64
+    let r: u64 = padded_count(n)
+    assert r == 4u64
+}
+
+test "padded_count_5_to_8" {
+    let n: u64 = 5u64
+    let r: u64 = padded_count(n)
+    assert r == 8u64
+}
+
+test "padded_count_12_to_12" {
+    let n: u64 = 12u64
+    let r: u64 = padded_count(n)
+    assert r == 12u64
+}
+
+test "padded_count_0_to_0" {
+    let n: u64 = 0u64
+    let r: u64 = padded_count(n)
+    assert r == 0u64
+}
+
+test "booklet_plan_12_sides" {
+    let plan: Vec<BookletSide> = booklet_plan(12u64)
+    assert plan.len() == 6u64
+    // Side 1: Jan rotated with Dec
+    assert plan[0].top_page == 1u64
+    assert plan[0].bottom_page == 12u64
+    assert plan[0].rotated == true
+    // Side 2: Feb upright with Nov
+    assert plan[1].top_page == 2u64
+    assert plan[1].bottom_page == 11u64
+    assert plan[1].rotated == false
+    // Side 3: Mar rotated with Oct
+    assert plan[2].top_page == 3u64
+    assert plan[2].bottom_page == 10u64
+    assert plan[2].rotated == true
+    // Side 4: Apr upright with Sep
+    assert plan[3].top_page == 4u64
+    assert plan[3].bottom_page == 9u64
+    assert plan[3].rotated == false
+    // Side 5: May rotated with Aug
+    assert plan[4].top_page == 5u64
+    assert plan[4].bottom_page == 8u64
+    assert plan[4].rotated == true
+    // Side 6: Jun upright with Jul
+    assert plan[5].top_page == 6u64
+    assert plan[5].bottom_page == 7u64
+    assert plan[5].rotated == false
+}
+
+test "booklet_plan_4_sides" {
+    let plan: Vec<BookletSide> = booklet_plan(4u64)
+    assert plan.len() == 2u64
+    // Side 1: rotated
+    assert plan[0].top_page == 1u64
+    assert plan[0].bottom_page == 4u64
+    assert plan[0].rotated == true
+    // Side 2: upright
+    assert plan[1].top_page == 2u64
+    assert plan[1].bottom_page == 3u64
+    assert plan[1].rotated == false
+}
+
+test "booklet_plan_8_sides_with_padding" {
+    let plan: Vec<BookletSide> = booklet_plan(8u64)
+    assert plan.len() == 4u64
+    // Side 1: rotated with padding at bottom
+    assert plan[0].top_page == 1u64
+    assert plan[0].bottom_page == 8u64
+    assert plan[0].rotated == true
+    // Side 2: upright
+    assert plan[1].top_page == 2u64
+    assert plan[1].bottom_page == 7u64
+    assert plan[1].rotated == false
+    // Side 3: rotated
+    assert plan[2].top_page == 3u64
+    assert plan[2].bottom_page == 6u64
+    assert plan[2].rotated == true
+    // Side 4: upright
+    assert plan[3].top_page == 4u64
+    assert plan[3].bottom_page == 5u64
+    assert plan[3].rotated == false
+}

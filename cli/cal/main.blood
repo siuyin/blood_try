@@ -2,7 +2,7 @@ namespace cal
 
 /// CLI help text.
 fn help_text() -> str {
-    let s: str = "Usage: cal [OPTIONS] [MONTH] [YEAR]\n\nGenerate a calendar PDF.\n\nArguments:\n  MONTH YEAR   Render one month (MONTH 1-12)\n  YEAR         Render a whole year\n\nOptions:\n  -y, --year YEAR   Render a whole year\n  --color         Weekends in red\n  --bw            Weekends in gray (default)\n  -o FILE         Output PDF path (default: cal.pdf)\n  -h, --help      Show this help and exit\n"
+    let s: str = "Usage: cal [OPTIONS] [MONTH] [YEAR]\n\nGenerate a calendar PDF.\n\nArguments:\n  MONTH YEAR   Render one month (MONTH 1-12)\n  YEAR         Render a whole year\n\nOptions:\n  -y, --year YEAR   Render a whole year\n  --color         Weekends in red\n  --bw            Weekends in gray (default)\n  -o FILE         Output PDF path (default: cal.pdf)\n  -bk, --booklet    Render a 12-month booklet (6 A4 sides)\n  -h, --help      Show this help and exit\n"
     s
 }
 
@@ -13,18 +13,25 @@ struct Args {
     color: bool
     out_path: str
     year_view: bool
+    booklet: bool
 }
 
-/// Parse command-line arguments into an Args struct.
+/// Parse command-line arguments into an Args struct using the current date as defaults.
 fn parse_args(args_raw: Vec<str>) -> Args needs { std.sys.Clock } fails { std.Malformed, std.Overflow } {
     let now: std.time.Timestamp = std.sys.Clock.wall()
     let now_dt: std.time.DateTime = std.time.utc(now)
-    let mut_month: u8 = now_dt.date.month
-    let mut_year: i32 = now_dt.date.year
+    let parsed: Args = parse_args_with_default(args_raw, now_dt.date.month, now_dt.date.year)?
+    parsed
+}
+
+/// Parse command-line arguments into an Args struct with explicit defaults.
+fn parse_args_with_default(args_raw: Vec<str>, def_month: u8, def_year: i32) -> Args needs {} fails { std.Malformed, std.Overflow } {
+    let mut_month: u8 = def_month
+    let mut_year: i32 = def_year
     let mut_color: bool = false  // bw default
     let mut_out: str = "cal.pdf"
     let mut_year_view: bool = false
-
+    let mut_booklet: bool = false
     let i: u64 = 0
     while i < args_raw.len() {
         let a: str = args_raw[i]
@@ -42,15 +49,18 @@ fn parse_args(args_raw: Vec<str>) -> Args needs { std.sys.Clock } fails { std.Ma
             i += 1u64
             if i < args_raw.len() {
                 let next: str = args_raw[i]
-                let is_opt: bool = next == "-o" || next == "--color" || next == "--bw" || next == "-y" || next == "--year" || next == "-h" || next == "--help"
+                let is_opt: bool = next == "-o" || next == "--color" || next == "--bw" || next == "-y" || next == "--year" || next == "-h" || next == "--help" || next == "-bk" || next == "--booklet"
                 if !is_opt {
                     mut_year = std.num.parse_i32(next)?
                     i += 1u64
                 }
             }
+        } else if a == "-bk" || a == "--booklet" {
+            mut_booklet = true
+            i += 1u64
         } else if a == "-h" || a == "--help" {
             i += 1u64
-        } else if i + 1u64 < args_raw.len() {
+        } else if i + 1u64 < args_raw.len() && !args_raw[i + 1u64].starts_with("-") {
             let m: u8 = std.num.parse_u8(a)?
             if m < 1u8 || m > 12u8 { fail std.Malformed { at: 0u64 } }
             mut_month = m
@@ -73,7 +83,7 @@ fn parse_args(args_raw: Vec<str>) -> Args needs { std.sys.Clock } fails { std.Ma
         mut_month = 1u8
     }
 
-    Args { month: mut_month, year: mut_year, color: mut_color, out_path: mut_out, year_view: mut_year_view }
+    Args { month: mut_month, year: mut_year, color: mut_color, out_path: mut_out, year_view: mut_year_view, booklet: mut_booklet }
 }
 
 /// Main entry point.
@@ -93,7 +103,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
 
     let parsed: Args = parse_args(args_raw)?
 
-    if parsed.year_view {
+    if parsed.booklet {
+        let pdf: str = calendar.render_year_booklet(parsed.year, calendar.RenderOptions { color: parsed.color })?
+        std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
+    } else if parsed.year_view {
         let pdf: str = calendar.render_year_view(parsed.year, calendar.RenderOptions { color: parsed.color })?
         std.sys.Fs.write(parsed.out_path, std.bytes.of_str(pdf))?
     } else {
@@ -130,6 +143,8 @@ test "cal help_text" {
     assert t.contains("Usage: cal")
     assert t.contains("--help")
     assert t.contains("-h")
+    assert t.contains("-bk")
+    assert t.contains("--booklet")
 }
 
 test "cal build_pdf_single" {
@@ -145,4 +160,39 @@ test "cal build_pdf_year" {
     let pdf: str = calendar.render_year_view(2024, calendar.RenderOptions { color: true })?
     assert pdf.starts_with("%PDF-1.4")
     assert pdf.contains("%%EOF")
+}
+
+test "cal parse_args booklet with year first" {
+    let v: Vec<str> = Vec.new()
+    v.push("-bk")
+    v.push("2027")
+    let a: Args = parse_args_with_default(v, 1u8, 2026i32)?
+    assert a.booklet
+    assert a.year == 2027i32
+}
+
+test "cal parse_args booklet with year last" {
+    let v: Vec<str> = Vec.new()
+    v.push("2027")
+    v.push("-bk")
+    let a: Args = parse_args_with_default(v, 1u8, 2026i32)?
+    assert a.booklet
+    assert a.year == 2027i32
+}
+
+test "cal parse_args booklet with -y combo" {
+    let v: Vec<str> = Vec.new()
+    v.push("-y")
+    v.push("2027")
+    v.push("-bk")
+    let a: Args = parse_args_with_default(v, 1u8, 2026i32)?
+    assert a.booklet
+    assert a.year == 2027i32
+}
+
+test "cal parse_args booklet default current year" {
+    let v: Vec<str> = Vec.new()
+    v.push("--booklet")
+    let a: Args = parse_args_with_default(v, 1u8, 2026i32)?
+    assert a.booklet
 }
