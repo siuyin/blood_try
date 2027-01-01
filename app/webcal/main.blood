@@ -1,0 +1,442 @@
+namespace webcal
+
+/// HTTP application layer for the web calendar.
+pub layer WebApp: http.App needs { std.sys.Clock } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(http.Method.Get, "/", 0u32)?
+        let i: u64 = 0
+        while i < ASSETS.len() {
+            let a: EmbeddedAsset = ASSETS[i]
+            b.add(http.Method.Get, a.path, (i + 1u64).to_u32())?
+            i += 1
+        }
+        b.add(http.Method.Get, "/generate-pdf", 100u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(res) {
+            return res
+        }
+        let rid: u32 = req.route_id()
+        if rid == 0u32 {
+            handle_index(req)
+        } else if rid == 100u32 {
+            try {
+                handle_generate_pdf(req)?
+            } catch {
+                std.Malformed { .. } => resp(400u16, "Invalid parameters")
+            }
+        } else {
+            let a: EmbeddedAsset = ASSETS[(rid - 1u32).to_u64()]
+            http.Response {
+                status: 200u16,
+                content_type: a.content_type,
+                headers: "",
+                body: http.Body.Bytes(std.bytes.of_str(a.body)),
+            }
+        }
+    }
+}
+
+/// Main entry point.
+pub fn main() -> u8 {
+    provide { std.sys.Host, WebApp } {
+        let code: u8 = try {
+            let port: u16 = port_from_env()?
+            std.sys.Stdio.eprintln("webcal listening on http://0.0.0.0:${port}/")
+            http.serve_with(
+                port,
+                http.ServeOptions { addr: http.ANY_ADDR },
+                |_ms: u64| -> http.TickAction { http.TickAction.Continue },
+            )?
+            0u8
+        } catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("error: failed to serve HTTP")
+                1u8
+            }
+            _ => {
+                std.sys.Stdio.eprintln("error: failed to start HTTP server")
+                1u8
+            }
+        }
+        code
+    }
+}
+
+/// Resolves the listen port from the `PORT` environment variable, defaulting to `8080`.
+fn port_from_env() -> u16 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let raw: std.Option<str> = std.sys.Env.var("PORT")
+    let s: str = match raw {
+        .Some(v) => v,
+        .None => return 8080u16,
+    }
+    if s.is_empty() {
+        return 8080u16
+    }
+    let port: u16 = try {
+        std.num.parse_u16(s)?
+    } catch {
+        std.Malformed | std.Overflow => 0u16
+    }
+    if port == 0u16 {
+        std.sys.Stdio.eprintln("error: PORT must be 1-65535, got: ${s}")
+        fail std.sys.io(std.sys.IoKind.Invalid, "PORT")
+    }
+    port
+}
+
+/// Parse u8 from string with fallback default.
+fn parse_u8_or(s: str, default: u8) -> u8 {
+    if s.is_empty() { return default }
+    try {
+        let v: u8 = std.num.parse_u8(s)?
+        if v >= 1u8 && v <= 12u8 { v } else { default }
+    } catch {
+        std.Malformed | std.Overflow => default
+    }
+}
+
+/// Parse i32 from string with fallback default.
+fn parse_i32_or(s: str, default: i32) -> i32 {
+    if s.is_empty() { return default }
+    try {
+        std.num.parse_i32(s)?
+    } catch {
+        std.Malformed | std.Overflow => default
+    }
+}
+
+/// Parse u64 from string with fallback default.
+fn parse_u64_or(s: str, default: u64) -> u64 {
+    if s.is_empty() { return default }
+    try {
+        std.num.parse_u64(s)?
+    } catch {
+        std.Malformed | std.Overflow => default
+    }
+}
+
+/// Parse bool from string (1, true -> true).
+fn parse_bool(s: str) -> bool {
+    s == "1" || s == "true"
+}
+
+/// Options for generating a calendar PDF.
+pub struct GenerateOptions {
+    pub what: str        // "one-month" | "whole-year" | "four-months" | "eight-months"
+    pub month: u8
+    pub year: i32
+    pub color_weekends: bool
+    pub reminders_morning: bool
+    pub reminders_afternoon: bool
+    pub reminders_night: bool
+    pub booklet: bool
+}
+
+/// Handle `GET /`: render the calendar UI page.
+fn handle_index(req: http.Request) -> http.Response needs { std.sys.Clock } {
+    let today: std.time.Date = {
+        let now: std.time.Timestamp = std.sys.Clock.wall()
+        std.time.utc(now).date
+    }
+
+    // Parse query parameters
+    let what: str = query_param(req, "what") ?? "one-month"
+    let month: u8 = parse_u8_or(query_param(req, "month") ?? "", today.month.to_u64().to_u8())
+    let year: i32 = parse_i32_or(query_param(req, "year") ?? "", today.year)
+    let color_weekends: bool = parse_bool(query_param(req, "color") ?? "")
+    let reminders_morning: bool = parse_bool(query_param(req, "morning") ?? "")
+    let reminders_afternoon: bool = parse_bool(query_param(req, "afternoon") ?? "")
+    let reminders_night: bool = parse_bool(query_param(req, "night") ?? "")
+    let booklet: bool = parse_bool(query_param(req, "booklet") ?? "")
+
+    let opts: GenerateOptions = GenerateOptions {
+        what: what,
+        month: month,
+        year: year,
+        color_weekends: color_weekends,
+        reminders_morning: reminders_morning,
+        reminders_afternoon: reminders_afternoon,
+        reminders_night: reminders_night,
+        booklet: booklet,
+    }
+
+    resp(200u16, render_page(today, opts))
+}
+
+/// Handle `GET /generate-pdf`: generate and download a PDF calendar.
+fn handle_generate_pdf(req: http.Request) -> http.Response needs { std.sys.Clock } fails { std.Malformed } {
+    let today: std.time.Date = {
+        let now: std.time.Timestamp = std.sys.Clock.wall()
+        std.time.utc(now).date
+    }
+
+    let what: str = query_param(req, "what") ?? "one-month"
+    let month: u8 = parse_u8_or(query_param(req, "month") ?? "", today.month.to_u64().to_u8())
+    let year: i32 = parse_i32_or(query_param(req, "year") ?? "", today.year)
+    let color_weekends: bool = parse_bool(query_param(req, "color") ?? "")
+    let reminders_morning: bool = parse_bool(query_param(req, "morning") ?? "")
+    let reminders_afternoon: bool = parse_bool(query_param(req, "afternoon") ?? "")
+    let reminders_night: bool = parse_bool(query_param(req, "night") ?? "")
+    let booklet: bool = parse_bool(query_param(req, "booklet") ?? "")
+
+    let ropts: calendar.RenderOptions = calendar.RenderOptions {
+        color: color_weekends,
+        morning: reminders_morning,
+        afternoon: reminders_afternoon,
+        night: reminders_night,
+    }
+
+    // Generate PDF content based on what to generate
+    let pdf_content: str = if booklet && what == "four-months" {
+        calendar.render_month_booklet(year, month, 4u64, ropts)?
+    } else if booklet && what == "eight-months" {
+        calendar.render_month_booklet(year, month, 8u64, ropts)?
+    } else if booklet {
+        calendar.render_year_booklet(year, ropts)?
+    } else if what == "four-months" {
+        calendar.render_months_view(year, month, 4u64, ropts)?
+    } else if what == "eight-months" {
+        calendar.render_months_view(year, month, 8u64, ropts)?
+    } else if what == "whole-year" {
+        calendar.render_year_view(year, ropts)?
+    } else {
+        let panel: str = calendar.render_month_panel(
+            year,
+            std.time.Month(month),
+            ropts,
+            792.0,
+            540.0,
+            0.0,
+            0.0,
+            1.0,
+        )?
+        let pages: Vec<str> = Vec.new()
+        pages.push(panel)
+        calendar.pdf_document(pages, 792.0, 540.0)
+    }
+
+    // Generate timestamped filename: webcal-YYYYMMDD-HHMMSS.pdf
+    let ts: std.time.Timestamp = std.sys.Clock.wall()
+    let dt: std.time.DateTime = std.time.utc(ts)
+    let filename: str = "webcal-${dt.date.year.to_u64()}${pad2(dt.date.month.to_u64())}${pad2(dt.date.day.to_u64())}-${pad2(dt.time.hour.to_u64())}${pad2(dt.time.minute.to_u64())}${pad2(dt.time.second.to_u64())}.pdf"
+
+    let headers: str = "Content-Disposition: attachment; filename=\"${filename}\"\r\n"
+    http.Response {
+        status: 200u16,
+        content_type: "application/pdf",
+        headers: headers,
+        body: http.Body.Bytes(std.bytes.of_str(pdf_content)),
+    }
+}
+
+/// Pad a number to 2 digits with leading zero.
+fn pad2(n: u64) -> str {
+    if n < 10u64 { "0${n}" } else { "${n}" }
+}
+
+/// Build an HTML `http.Response` with the given status and body.
+fn resp(status: u16, body: str) -> http.Response {
+    http.Response {
+        status: status,
+        content_type: "text/html; charset=utf-8",
+        headers: "",
+        body: http.Body.Bytes(std.bytes.of_str(body)),
+    }
+}
+
+/// Render the full calendar page with card-based layout.
+fn render_page(today: std.time.Date, opts: GenerateOptions) -> str {
+    let mv: datecalc_core.MonthView = datecalc_core.parse_month("${opts.year}-${opts.month}") ?? datecalc_core.default_month_view()
+
+    let html: std.text.Builder = std.text.Builder.new()
+    html.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n")
+    html.push_str("  <meta charset=\"utf-8\">\n")
+    html.push_str("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    html.push_str("  <title>WebCal - Calendar Generator</title>\n")
+    html.push_str("  <link rel=\"stylesheet\" href=\"/style.css\">\n")
+    html.push_str("</head>\n<body>\n")
+    html.push_str("  <main class=\"card\">\n")
+    html.push_str("    <h1>WebCal</h1>\n")
+    html.push_str("    <p class=\"subtitle\">Generate a printable calendar PDF</p>\n")
+
+    // Form: everything submits to GET /generate-pdf
+    html.push_str("    <form method=\"get\" action=\"/generate-pdf\">\n")
+
+    // Card 1: What to generate
+    html.push_str("      <section class=\"card-section\">\n")
+    html.push_str("        <h2>What to generate</h2>\n")
+    html.push_str("        <div class=\"controls-row\">\n")
+    html.push_str("          <label>Generate:\n")
+    html.push_str("            <select name=\"what\">\n")
+    if opts.what == "one-month" {
+        html.push_str("              <option value=\"one-month\" selected>One month</option>\n")
+        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
+        html.push_str("              <option value=\"four-months\">4 months</option>\n")
+        html.push_str("              <option value=\"eight-months\">8 months</option>\n")
+    } else if opts.what == "whole-year" {
+        html.push_str("              <option value=\"one-month\">One month</option>\n")
+        html.push_str("              <option value=\"whole-year\" selected>Whole year</option>\n")
+        html.push_str("              <option value=\"four-months\">4 months</option>\n")
+        html.push_str("              <option value=\"eight-months\">8 months</option>\n")
+    } else if opts.what == "four-months" {
+        html.push_str("              <option value=\"one-month\">One month</option>\n")
+        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
+        html.push_str("              <option value=\"four-months\" selected>4 months</option>\n")
+        html.push_str("              <option value=\"eight-months\">8 months</option>\n")
+    } else {
+        html.push_str("              <option value=\"one-month\">One month</option>\n")
+        html.push_str("              <option value=\"whole-year\">Whole year</option>\n")
+        html.push_str("              <option value=\"four-months\">4 months</option>\n")
+        html.push_str("              <option value=\"eight-months\" selected>8 months</option>\n")
+    }
+    html.push_str("            </select>\n")
+    html.push_str("          </label>\n")
+    html.push_str("        </div>\n")
+    html.push_str("      </section>\n")
+
+    // Card 2: When
+    html.push_str("      <section class=\"card-section\">\n")
+    html.push_str("        <h2>When</h2>\n")
+    html.push_str("        <div class=\"controls-row\">\n")
+    html.push_str("          <label>Month:\n")
+    html.push_str("            <select name=\"month\">\n")
+    let m: u64 = 1
+    while m <= 12u64 {
+        let mname: str = std.time.month_long(std.time.Month(m.to_u8()))
+        if m == mv.month.to_u64() {
+            html.push_str("              <option value=\"${m}\" selected>${mname}</option>\n")
+        } else {
+            html.push_str("              <option value=\"${m}\">${mname}</option>\n")
+        }
+        m += 1u64
+    }
+    html.push_str("            </select>\n")
+    html.push_str("          </label>\n")
+    html.push_str("          <label>Year:\n")
+    html.push_str("            <input type=\"number\" name=\"year\" value=\"${mv.year}\" min=\"1900\" max=\"2100\">\n")
+    html.push_str("          </label>\n")
+    html.push_str("        </div>\n")
+    html.push_str("      </section>\n")
+
+    // Card 3: How it looks
+    html.push_str("      <section class=\"card-section\">\n")
+    html.push_str("        <h2>How it looks</h2>\n")
+    html.push_str("        <div class=\"radio-group\">\n")
+    html.push_str("          <label class=\"radio\">\n")
+    html.push_str("            <input type=\"radio\" name=\"color\" value=\"1\"")
+    if opts.color_weekends { html.push_str(" checked") }
+    html.push_str("> Show weekends in color</label>\n")
+    html.push_str("          <label class=\"radio\">\n")
+    html.push_str("            <input type=\"radio\" name=\"color\" value=\"0\"")
+    if !opts.color_weekends { html.push_str(" checked") }
+    html.push_str("> Black and white</label>\n")
+    html.push_str("        </div>\n")
+    html.push_str("      </section>\n")
+
+    // Card 4: Reminders
+    html.push_str("      <section class=\"card-section\">\n")
+    html.push_str("        <h2>Reminders</h2>\n")
+    html.push_str("        <div class=\"checkboxes\">\n")
+    html.push_str("          <label><input type=\"checkbox\" name=\"morning\" value=\"1\"")
+    if opts.reminders_morning { html.push_str(" checked") }
+    html.push_str("> Morning</label>\n")
+    html.push_str("          <label><input type=\"checkbox\" name=\"afternoon\" value=\"1\"")
+    if opts.reminders_afternoon { html.push_str(" checked") }
+    html.push_str("> Afternoon</label>\n")
+    html.push_str("          <label><input type=\"checkbox\" name=\"night\" value=\"1\"")
+    if opts.reminders_night { html.push_str(" checked") }
+    html.push_str("> Night</label>\n")
+    html.push_str("        </div>\n")
+    html.push_str("      </section>\n")
+
+    // Card 5: Layout
+    html.push_str("      <section class=\"card-section\">\n")
+    html.push_str("        <h2>Layout</h2>\n")
+    html.push_str("        <div class=\"checkboxes\">\n")
+    html.push_str("          <label><input type=\"checkbox\" name=\"booklet\" value=\"1\"")
+    if opts.booklet { html.push_str(" checked") }
+    html.push_str("> Print as booklet (duplex fold)</label>\n")
+    html.push_str("        </div>\n")
+    html.push_str("      </section>\n")
+
+    // Generate button
+    html.push_str("      <section class=\"generate-section\">\n")
+    html.push_str("        <button type=\"submit\" class=\"generate-btn\">Generate PDF</button>\n")
+    html.push_str("      </section>\n")
+
+    html.push_str("    </form>\n  </main>\n</body>\n</html>\n")
+
+    html.finish()
+}
+
+/// Read a query parameter by name from the request.
+fn query_param(req: http.Request, name: str) -> Option<str> {
+    let raw: [u8] = req.query()
+    if raw.len() == 0u64 { return .None }
+    let s: str = std.bytes.to_str(raw) ?? ""
+    let pairs: Vec<str> = std.text.splitn(s, "&", 100u64)
+    let i: u64 = 0
+    while i < pairs.len() {
+        let pair: str = pairs[i]
+        let kv: Vec<str> = std.text.splitn(pair, "=", 2u64)
+        if kv.len() == 2u64 && kv[0] == name {
+            return .Some(kv[1].clone())
+        }
+        i += 1
+    }
+    .None
+}
+
+test "webcal pad2" {
+    assert pad2(0u64) == "00"
+    assert pad2(9u64) == "09"
+    assert pad2(10u64) == "10"
+    assert pad2(99u64) == "99"
+}
+
+test "webcal parse_bool" {
+    assert parse_bool("1") == true
+    assert parse_bool("true") == true
+    assert parse_bool("0") == false
+    assert parse_bool("false") == false
+    assert parse_bool("") == false
+}
+
+test "webcal render_page structure" {
+    let today: std.time.Date = std.time.date(2025, 3, 15)?
+    let opts: GenerateOptions = GenerateOptions {
+        what: "one-month",
+        month: 3u8,
+        year: 2025i32,
+        color_weekends: false,
+        reminders_morning: false,
+        reminders_afternoon: false,
+        reminders_night: false,
+        booklet: false,
+    }
+    let page: str = render_page(today, opts)
+    assert page.contains("<!DOCTYPE html>")
+    assert page.contains("<title>WebCal - Calendar Generator</title>")
+    assert page.contains("Generate PDF")
+    assert page.contains("What to generate")
+    assert page.contains("When")
+    assert page.contains("How it looks")
+    assert page.contains("Reminders")
+    assert page.contains("Layout")
+    assert page.contains("One month")
+    assert page.contains("Whole year")
+    assert page.contains("4 months")
+    assert page.contains("8 months")
+    assert page.contains("Show weekends in color")
+    assert page.contains("Black and white")
+    assert page.contains("Morning")
+    assert page.contains("Afternoon")
+    assert page.contains("Night")
+    assert page.contains("Print as booklet")
+    assert page.contains("<form")
+    assert page.contains("action=\"/generate-pdf\"")
+    // No redundant calendar preview table
+    assert !std.text.contains(page, "<table class=\"calendar\"")
+}

@@ -1,0 +1,10 @@
+Package {
+    name: "webcal"
+    version: "0.1.0"
+    entry: "webcal.main"
+    deps: [
+        Dep { name: "datecalc_core" }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "calendar" }
+    ]
+}

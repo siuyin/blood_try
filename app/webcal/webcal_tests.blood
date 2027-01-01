@@ -1,0 +1,229 @@
+namespace webcal
+
+priv layer FixedClock: std.sys.Clock {
+    fn now() -> u64 { 1735689600000000000u64 }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: 1735689600000000000i64 } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 0 }
+    fn sleep(_d: std.time.Duration) { () }
+}
+
+/// Returns the response body as a string (lossless for our UTF-8 assets).
+fn body_text(res: http.Response) -> str {
+    try {
+        std.bytes.to_str(http.Body.as_bytes(res.body))?
+    } catch {
+        std.Malformed => "<unable to read body>"
+    }
+}
+
+test "GET / serves embedded HTML with text/html content type" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/")
+        assert res.status == 200u16
+        assert res.content_type == "text/html; charset=utf-8"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "<!DOCTYPE html>")
+        assert std.text.contains(body, "<title>WebCal - Calendar Generator</title>")
+        assert std.text.contains(body, "<link rel=\"stylesheet\" href=\"/style.css\">")
+        assert std.text.contains(body, "Generate PDF")
+        assert std.text.contains(body, "What to generate")
+        assert std.text.contains(body, "When")
+        assert std.text.contains(body, "How it looks")
+        assert std.text.contains(body, "Reminders")
+        assert std.text.contains(body, "Layout")
+    }
+}
+
+test "GET /style.css serves embedded custom CSS with Open Props tokens" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/style.css")
+        assert res.status == 200u16
+        assert res.content_type == "text/css; charset=utf-8"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "--font-sans")
+        assert std.text.contains(body, "--gray-12")
+        assert std.text.contains(body, "--page-bg")
+        assert std.text.contains(body, "prefers-color-scheme")
+        assert std.text.contains(body, "--section-bg")
+        assert std.text.contains(body, "--calc-bg")
+    }
+}
+
+test "GET /generate-pdf with defaults returns PDF" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf")
+        assert res.status == 200u16
+        assert res.content_type == "application/pdf"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "%PDF-1.4")
+        assert std.text.contains(body, "%%EOF")
+        assert std.text.contains(res.headers, "webcal-")
+        assert std.text.contains(res.headers, "Content-Disposition")
+        assert std.text.contains(res.headers, "attachment")
+    }
+}
+
+test "GET /generate-pdf with specific month/year returns PDF" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?month=6&year=2025")
+        assert res.status == 200u16
+        assert res.content_type == "application/pdf"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "%PDF-1.4")
+    }
+}
+
+test "GET /generate-pdf with whole-year returns PDF" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?generate=whole-year&year=2025")
+        assert res.status == 200u16
+        assert res.content_type == "application/pdf"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "%PDF-1.4")
+    }
+}
+
+test "GET /generate-pdf with color=true returns PDF" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?color=1")
+        assert res.status == 200u16
+        assert res.content_type == "application/pdf"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "%PDF-1.4")
+    }
+}
+
+test "GET /generate-pdf with months=4 returns 4-month PDF" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?months=4&month=1&year=2025")
+        assert res.status == 200u16
+        assert res.content_type == "application/pdf"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "%PDF-1.4")
+    }
+}
+
+test "GET /generate-pdf with booklet=true returns booklet PDF" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?booklet=1&year=2025")
+        assert res.status == 200u16
+        assert res.content_type == "application/pdf"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "%PDF-1.4")
+    }
+}
+
+test "GET /generate-pdf with reminders returns PDF" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/generate-pdf?morning=1&afternoon=1&night=1")
+        assert res.status == 200u16
+        assert res.content_type == "application/pdf"
+        let body: str = body_text(res)
+        assert std.text.contains(body, "%PDF-1.4")
+    }
+}
+
+test "GET / unknown path returns 404" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/nope")
+        assert res.status == 404u16
+    }
+}
+
+test "POST to a GET-only route returns 405" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Post, "/")
+        assert res.status == 405u16
+    }
+}
+
+test "port_from_env defaults to 8080 when PORT is unset" {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let port: u16 = try { port_from_env()? } catch { std.sys.IoError => 0u16 }
+        assert port == 8080u16
+    }
+}
+
+test "port_from_env honors PORT" {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.Env.Test.set("PORT", "9090")
+        let port: u16 = try { port_from_env()? } catch { std.sys.IoError => 0u16 }
+        assert port == 9090u16
+    }
+}
+
+test "port_from_env rejects an invalid PORT" {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.Env.Test.set("PORT", "not-a-port")
+        let failed: bool = try {
+            let _ = port_from_env()?
+            false
+        } catch {
+            std.sys.IoError { .. } => true
+        }
+        assert failed
+    }
+}
+
+test "port_from_env rejects port zero" {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.Env.Test.set("PORT", "0")
+        let failed: bool = try {
+            let _ = port_from_env()?
+            false
+        } catch {
+            std.sys.IoError { .. } => true
+        }
+        assert failed
+    }
+}
+
+test "webcal-pad2" {
+    assert pad2(0u64) == "00"
+    assert pad2(9u64) == "09"
+    assert pad2(10u64) == "10"
+    assert pad2(99u64) == "99"
+}
+
+test "webcal-parse-bool" {
+    assert parse_bool("1") == true
+    assert parse_bool("true") == true
+    assert parse_bool("0") == false
+    assert parse_bool("false") == false
+    assert parse_bool("") == false
+}
+
+test "webcal-render-page-structure" {
+    let today: std.time.Date = std.time.date(2025, 3, 15)?
+    let opts: GenerateOptions = GenerateOptions {
+        what: "one-month",
+        month: 3u8,
+        year: 2025i32,
+        color_weekends: false,
+        reminders_morning: false,
+        reminders_afternoon: false,
+        reminders_night: false,
+        booklet: false,
+    }
+    let page: str = render_page(today, opts)
+    assert page.contains("<!DOCTYPE html>")
+    assert page.contains("<title>WebCal - Calendar Generator</title>")
+    assert page.contains("Generate PDF")
+    assert page.contains("What to generate")
+    assert page.contains("When")
+    assert page.contains("How it looks")
+    assert page.contains("Reminders")
+    assert page.contains("Layout")
+    assert page.contains("One month")
+    assert page.contains("Whole year")
+    assert page.contains("Show weekends in color")
+    assert page.contains("Black and white")
+    assert page.contains("Morning")
+    assert page.contains("Afternoon")
+    assert page.contains("Night")
+    assert page.contains("Print as booklet")
+    assert page.contains("<form")
+    assert page.contains("action=\"/generate-pdf\"")
+    // No redundant calendar preview table
+    assert !std.text.contains(page, "<table class=\"calendar\"")
+}
