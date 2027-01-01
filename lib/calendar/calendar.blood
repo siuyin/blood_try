@@ -371,6 +371,57 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     }
     parts.push(pdf_set_gray(0.0))
 
+    // ---- Morning/Afternoon/Night checkboxes - draw one small square per enabled time slot per day
+    // Each checkbox is a small square outline (~6pt) at bottom-left of each day cell, with label letter.
+    if opts.morning || opts.afternoon || opts.night {
+        let checkbox_size: f32 = 6.0 * s
+        let checkbox_label_offset: f32 = 8.0 * s  // gap between square and label text
+
+        let r = 0u64
+        while r < week_rows {
+            let c = 0u64
+            while c < 7u64 {
+                let day: u8 = mv.grid[r][c]
+                if day != 0u8 {
+                    let cell_x: f32 = grid_left + c.to_f32() * cell_w
+                    let cell_y: f32 = (grid_top - r.to_f32() * row_h) - 28.0 * s  // below day number baseline
+                    // Morning checkbox (M)
+                    if opts.morning {
+                        let bx: f32 = cell_x + 2.0 * s
+                        let by: f32 = cell_y
+                        parts.push(pdf_line(bx, by, bx + checkbox_size, by))
+                        parts.push(pdf_line(bx + checkbox_size, by, bx + checkbox_size, by + checkbox_size))
+                        parts.push(pdf_line(bx + checkbox_size, by + checkbox_size, bx, by + checkbox_size))
+                        parts.push(pdf_line(bx, by + checkbox_size, bx, by))
+                        parts.push(pdf_text(bx + checkbox_label_offset, by + 2.0 * s, "M", "F1", 8.0 * s))
+                    }
+                    // Afternoon checkbox (A)
+                    if opts.afternoon {
+                        let bx: f32 = cell_x + cell_w / 2.0 + 1.0 * s
+                        let by: f32 = cell_y
+                        parts.push(pdf_line(bx, by, bx + checkbox_size, by))
+                        parts.push(pdf_line(bx + checkbox_size, by, bx + checkbox_size, by + checkbox_size))
+                        parts.push(pdf_line(bx + checkbox_size, by + checkbox_size, bx, by + checkbox_size))
+                        parts.push(pdf_line(bx, by + checkbox_size, bx, by))
+                        parts.push(pdf_text(bx + checkbox_label_offset, by + 2.0 * s, "A", "F1", 8.0 * s))
+                    }
+                    // Night checkbox (N)
+                    if opts.night {
+                        let bx: f32 = cell_x + cell_w - checkbox_size - checkbox_label_offset + 2.0 * s
+                        let by: f32 = cell_y
+                        parts.push(pdf_line(bx, by, bx + checkbox_size, by))
+                        parts.push(pdf_line(bx + checkbox_size, by, bx + checkbox_size, by + checkbox_size))
+                        parts.push(pdf_line(bx + checkbox_size, by + checkbox_size, bx, by + checkbox_size))
+                        parts.push(pdf_line(bx, by + checkbox_size, bx, by))
+                        parts.push(pdf_text(bx + checkbox_label_offset, by + 2.0 * s, "N", "F1", 8.0 * s))
+                    }
+                }
+                c += 1u64
+            }
+            r += 1u64
+        }
+    }
+
     // ---- Bottom band row: prev/next mini-calendars inside the rightmost two grid cells ----
     // Band row top edge is just below the last week row
     let band_top: f32 = grid_top - week_rows.to_f32() * row_h
