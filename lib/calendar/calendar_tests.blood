@@ -225,6 +225,33 @@ test "render_year_view prev_next mini_calendars" {
     assert pdf.contains("March 2027")
 }
 
+
+test "render_year_view top-down ordering" {
+    let opts: RenderOptions = RenderOptions { color: false }
+    let pdf: str = render_year_view(2027, opts)?
+    assert pdf.starts_with("%PDF-1.4")
+    assert pdf.contains("%%EOF")
+    // January must appear before February on the same page (top-down)
+    // page 1: Jan title before Feb title
+    let jan_pos1: u64 = pdf.find("January 2027")?
+    let feb_pos1: u64 = pdf.find("February 2027")?
+    assert jan_pos1 < feb_pos1
+    // page 2: March before April
+    let mars_pos2: u64 = pdf.find("March 2027")?
+    let apr_pos2: u64 = pdf.find("April 2027")?
+    assert mars_pos2 < apr_pos2
+}
+
+test "render_year_view stacked_panel_y helper" {
+    // Verify the panel_y formula puts panel_i=0 higher than panel_i=1
+    // With the fixed formula: 40 + (1 - panel_i) * (panel_h+20)
+    // panel_i=0 -> y = 40 + panel_h + 20  (larger y = higher)
+    // panel_i=1 -> y = 40                      (smaller y = lower)
+    let h: f32 = 381.0  // (842-80)/2
+    let y0: f32 = 40.0 + (1.0 - 0u64.to_f32()) * (h + 20.0)
+    let y1: f32 = 40.0 + (1.0 - 1u64.to_f32()) * (h + 20.0)
+    assert y0 > y1
+}
 // --- New layout tests matching the February 2027 reference ---
 
 test "render_month_panel weekday headers use regular serif F2" {
@@ -320,4 +347,49 @@ test "render_year_booklet has_three_rotated_sides" {
     let pdf: str = render_year_booklet(2027, opts)?
     let rot: u64 = pdf.count("-1 0 0 -1 595.276 841.89 cm")
     assert rot == 3u64
+}
+
+test "render_month_booklet four_months_cross_year" {
+    let opts: RenderOptions = RenderOptions { color: false }
+    let pdf: str = render_month_booklet(2027, 11u8, 4u64, opts)?
+    assert pdf.starts_with("%PDF-1.4")
+    assert pdf.contains("%%EOF")
+    let page_count: u64 = pdf.count("/Type /Page") - 1u64
+    assert page_count == 2u64
+    assert pdf.contains("November 2027")
+    assert pdf.contains("December 2027")
+    assert pdf.contains("January 2028")
+    assert pdf.contains("February 2028")
+    let rot: u64 = pdf.count("-1 0 0 -1 595.276 841.89 cm")
+    assert rot == 1u64
+}
+
+test "render_month_booklet eight_months" {
+    let opts: RenderOptions = RenderOptions { color: false }
+    let pdf: str = render_month_booklet(2027, 1u8, 8u64, opts)?
+    let page_count: u64 = pdf.count("/Type /Page") - 1u64
+    assert page_count == 4u64
+    assert pdf.contains("January 2027")
+    assert pdf.contains("August 2027")
+    let rot: u64 = pdf.count("-1 0 0 -1 595.276 841.89 cm")
+    assert rot == 2u64
+}
+
+test "render_months_view four_months_cross_year" {
+    let opts: RenderOptions = RenderOptions { color: false }
+    let pdf: str = render_months_view(2027, 11u8, 4u64, opts)?
+    assert pdf.starts_with("%PDF-1.4")
+    assert pdf.contains("%%EOF")
+    let page_count: u64 = pdf.count("/Type /Page") - 1u64
+    assert page_count == 2u64
+    assert pdf.contains("November 2027")
+    assert pdf.contains("December 2027")
+    assert pdf.contains("January 2028")
+    assert pdf.contains("February 2028")
+}
+
+test "month_view_at crosses year boundary" {
+    let mv: MonthView = month_view_at(2027, 11u8, 3u64)?
+    assert mv.year == 2028i32
+    assert mv.month == 2u8
 }

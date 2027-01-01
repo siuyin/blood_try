@@ -498,7 +498,7 @@ pub fn render_year_view(year: i32, opts: RenderOptions) -> str fails { std.Malfo
             let month_num: u8 = (mi + 1u64).to_u8()  // months are 1-based
             // Panel position: symmetric vertical placement with margin/gap
             let panel_x: f32 = 30.0
-            let panel_y: f32 = 40.0 + panel_i.to_f32() * (panel_h + 20.0)  // 20pt gap between panels
+            let panel_y: f32 = 40.0 + (1.0 - panel_i.to_f32()) * (panel_h + 20.0)  // 20pt gap between panels; panel_i=0 at top
             page_parts.push(render_month_panel(year, std.time.Month(month_num), opts, panel_w, panel_h, panel_x, panel_y, scale)?)
             panel_i += 1u64
         }
@@ -512,11 +512,24 @@ pub fn render_year_view(year: i32, opts: RenderOptions) -> str fails { std.Malfo
 
 // === Layout: 12-month booklet (6 A4 sides) ===
 
+/// Return the MonthView `offset` months after start_year/start_month (0-based).
+fn month_view_at(start_year: i32, start_month: u8, offset: u64) -> MonthView fails { std.Malformed } {
+    let mv0: MonthView = month_view(start_year, std.time.Month(start_month))?
+    let mv: MonthView = mv0
+    let k: u64 = 0u64
+    while k < offset {
+        mv = next_month(mv)
+        k += 1u64
+    }
+    mv
+}
+
 /// Render one side of the booklet: two month panels stacked on an A4 page.
-/// Side page numbers are 1-based month numbers; 0 means a blank slot.
+/// Side page numbers are 1-based offsets into the month range starting at
+/// start_year/start_month; 0 means a blank slot.
 /// Rotated sides are wrapped in a 180-degree transform and use swapped
 /// pre-transform slots so the visible top/bottom pages remain top_page/bottom_page.
-pub fn render_booklet_side(year: i32, opts: RenderOptions, side: booklet.BookletSide) -> str fails { std.Malformed } {
+pub fn render_booklet_side_range(start_year: i32, start_month: u8, opts: RenderOptions, side: booklet.BookletSide) -> str fails { std.Malformed } {
     let scale: f32 = 0.7296
     let panel_w: f32 = 792.0 * scale
     let panel_h: f32 = 540.0 * scale
@@ -528,25 +541,45 @@ pub fn render_booklet_side(year: i32, opts: RenderOptions, side: booklet.Booklet
     if side.rotated {
         parts.push("q\n-1 0 0 -1 595.276 841.89 cm\n")
         if side.bottom_page > 0u64 {
-            let m: std.time.Month = std.time.Month(side.bottom_page.to_u8())
-            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, top_y, scale)?)
+            let mv: MonthView = month_view_at(start_year, start_month, side.bottom_page - 1u64)?
+            parts.push(render_month_panel(mv.year, mv.month, opts, panel_w, panel_h, panel_x, top_y, scale)?)
         }
         if side.top_page > 0u64 {
-            let m: std.time.Month = std.time.Month(side.top_page.to_u8())
-            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, bottom_y, scale)?)
+            let mv: MonthView = month_view_at(start_year, start_month, side.top_page - 1u64)?
+            parts.push(render_month_panel(mv.year, mv.month, opts, panel_w, panel_h, panel_x, bottom_y, scale)?)
         }
         parts.push("Q\n")
     } else {
         if side.top_page > 0u64 {
-            let m: std.time.Month = std.time.Month(side.top_page.to_u8())
-            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, top_y, scale)?)
+            let mv: MonthView = month_view_at(start_year, start_month, side.top_page - 1u64)?
+            parts.push(render_month_panel(mv.year, mv.month, opts, panel_w, panel_h, panel_x, top_y, scale)?)
         }
         if side.bottom_page > 0u64 {
-            let m: std.time.Month = std.time.Month(side.bottom_page.to_u8())
-            parts.push(render_month_panel(year, m, opts, panel_w, panel_h, panel_x, bottom_y, scale)?)
+            let mv: MonthView = month_view_at(start_year, start_month, side.bottom_page - 1u64)?
+            parts.push(render_month_panel(mv.year, mv.month, opts, panel_w, panel_h, panel_x, bottom_y, scale)?)
         }
     }
     std.text.join(parts, "")
+}
+
+/// Render one booklet side for a January-start year.
+pub fn render_booklet_side(year: i32, opts: RenderOptions, side: booklet.BookletSide) -> str fails { std.Malformed } {
+    let out: str = render_booklet_side_range(year, 1u8, opts, side)?
+    out
+}
+
+/// Render a booklet of `count` months starting at start_year/start_month.
+/// The booklet is imposed with booklet_plan(count), so 4 months -> 2 sides,
+/// 8 months -> 4 sides, 12 months -> 6 sides; blank padded slots emit nothing.
+pub fn render_month_booklet(start_year: i32, start_month: u8, count: u64, opts: RenderOptions) -> str fails { std.Malformed } {
+    let plan: Vec<booklet.BookletSide> = booklet.booklet_plan(count)
+    let pages: Vec<str> = Vec.new()
+    let i: u64 = 0u64
+    while i < plan.len() {
+        pages.push(render_booklet_side_range(start_year, start_month, opts, plan[i])?)
+        i += 1u64
+    }
+    pdf_document(pages, 595.276, 841.89)
 }
 
 /// Render a 12-month booklet as 6 A4 sides, imposed for duplex folding.
@@ -562,4 +595,37 @@ pub fn render_year_booklet(year: i32, opts: RenderOptions) -> str fails { std.Ma
         i += 1u64
     }
     pdf_document(pages, 595.276, 841.89)
+}
+
+
+/// Render `count` consecutive months starting at start_year/start_month as an
+/// A4 portrait multi-page view, 2 month panels per page (same layout as year view).
+pub fn render_months_view(start_year: i32, start_month: u8, count: u64, opts: RenderOptions) -> str fails { std.Malformed } {
+    let page_w: f32 = 595.0
+    let page_h: f32 = 842.0
+    let panel_w: f32 = page_w - 60.0
+    let panel_h: f32 = (page_h - 80.0) / 2.0
+    let scale: f32 = panel_w / 792.0
+    let page_count: u64 = (count + 1u64) / 2u64
+
+    let pages: Vec<str> = Vec.new()
+    let page: u64 = 0u64
+    while page < page_count {
+        let page_parts: Vec<str> = Vec.new()
+        let panel_i: u64 = 0u64
+        while panel_i < 2u64 {
+            let offset: u64 = page * 2u64 + panel_i
+            if offset < count {
+                let mv: MonthView = month_view_at(start_year, start_month, offset)?
+                let panel_x: f32 = 30.0
+                let panel_y: f32 = 40.0 + (1.0 - panel_i.to_f32()) * (panel_h + 20.0)
+                page_parts.push(render_month_panel(mv.year, mv.month, opts, panel_w, panel_h, panel_x, panel_y, scale)?)
+            }
+            panel_i += 1u64
+        }
+        pages.push(std.text.join(page_parts, ""))
+        page += 1u64
+    }
+
+    pdf_document(pages, page_w, page_h)
 }
