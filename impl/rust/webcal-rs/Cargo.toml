@@ -1,0 +1,15 @@
+[package]
+name = "webcal-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "webcal-rs"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[profile.release]
+lto = true
+opt-level = "z"

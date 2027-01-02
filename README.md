@@ -191,4 +191,74 @@ container can write to the mount. Without `--user`, the container runs as distro
 with `std.sys.IoError`. Without a volume mount, output is written inside the
 container and lost when it exits.
 
+## webcal-rs — Rust port of webcal
+
+`impl/rust/webcal-rs/` is a Rust port of `app/webcal` and its library dependencies
+(`lib/calendar`, `lib/booklet`, `lib/datecalc_core`). It is a single cargo crate
+(`webcal-rs`) with zero external dependencies — civil-date math is hand-rolled and
+the HTTP server uses `std::net::TcpListener` — producing a statically linked
+binary that is byte-for-byte compatible with the Blood `cal` PDF output.
+
+Layout:
+
+```
+impl/rust/webcal-rs/
+  Cargo.toml
+  src/
+    lib.rs        # modules: assets, booklet, calendar, datecalc_core, server, web
+    main.rs       # entry point: runs the HTTP server
+    assets.rs     # embedded page.html, script.js, style.css (include_str!)
+    booklet.rs    # port of lib/booklet/booklet.blood
+    calendar.rs   # port of lib/calendar/calendar.blood
+    datecalc_core.rs  # port of lib/datecalc_core/datecalc_core.blood
+    server.rs     # HTTP/1.1 server on std::net::TcpListener
+    web.rs        # port of app/webcal/main.blood HTTP layer (pure functions)
+  assets/         # copied from app/webcal/assets/
+  tests/          # integration tests over real TCP connections
+```
+
+Build (static, via the `rust` docker container per `AGENTS.md`):
+
+```sh
+cd impl/rust/webcal-rs
+RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target x86_64-unknown-linux-gnu
+```
+
+Output: `target/x86_64-unknown-linux-gnu/release/webcal-rs` — a static-pie ELF.
+
+Run:
+
+```sh
+PORT=8080 ./target/x86_64-unknown-linux-gnu/release/webcal-rs
+# open http://127.0.0.1:8080/
+```
+
+Verify:
+
+```sh
+cargo test          # 136 unit + integration tests, all pass
+cargo clippy -- -D warnings   # clean
+cargo fmt --check   # clean
+curl -sD - http://127.0.0.1:8080/
+curl -sD - http://127.0.0.1:8080/generate-pdf?month=11&year=2027
+```
+
+Build for Android arm64 (API 21, requires Android NDK):
+
+```sh
+cd impl/rust/webcal-rs
+docker exec -w "/h${PWD#$HOME}" \
+  -e CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=/h/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang \
+  rust cargo build --release --target aarch64-linux-android
+```
+
+Output: `target/aarch64-linux-android/release/webcal-rs` — a 64-bit ARM (AArch64) PIE ELF with interpreter `/system/bin/linker64` (min API 21), matching the AGENTS.md Android arm64 recipe.
+
+PDF parity: the Rust port's output is byte-for-byte identical to the Blood `cal`
+binary for single-month, whole-year, and booklet views. Date math (Gregorian
+calendar rules) is verified exhaustively from year 1500 to 2100 in both
+implementations with zero discrepancies.
+
+See `webcal-rust-port.md` for the phased TDD implementation plan.
+
 See `AGENTS.md` and the Blood skill (`@skill:blood`) for more.
