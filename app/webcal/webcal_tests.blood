@@ -61,6 +61,18 @@ test "GET /script.js serves embedded JavaScript" {
     }
 }
 
+test "GET /style.css serves thinned UI borders" {
+    provide { FixedClock, WebApp } {
+        let res: http.Response = http.call(http.Method.Get, "/style.css")
+        assert res.status == 200u16
+        let body: str = body_text(res)
+        assert std.text.contains(body, "--ui-border-width: 0.33px;")
+        // Card sections and form inputs should no longer use a 1px border.
+        assert !std.text.contains(body, "border: 1px solid var(--section-border)")
+        assert !std.text.contains(body, "border: 1px solid var(--gray-4)")
+    }
+}
+
 test "GET /generate-pdf with defaults returns PDF" {
     provide { FixedClock, WebApp } {
         let res: http.Response = http.call(http.Method.Get, "/generate-pdf")

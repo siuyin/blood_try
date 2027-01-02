@@ -115,6 +115,10 @@ pub struct RenderOptions {
     pub night: bool
 }
 
+/// Hairline stroke width for calendar grid lines: one-third of the PDF default
+/// (1 pt), so ~0.33 pt / ~0.33 px on high-DPI screens.
+pub const GRID_LINE_WIDTH: f32 = 0.33
+
 // === PDF primitives ===
 
 /// Escape a string for safe inclusion in a PDF string literal.
@@ -131,6 +135,11 @@ pub fn pdf_text(x: f32, y: f32, text: str, font: str, size: f32) -> str {
 /// PDF line drawing operator: move to (x1,y1), line to (x2,y2), stroke.
 pub fn pdf_line(x1: f32, y1: f32, x2: f32, y2: f32) -> str {
     "${x1} ${y1} m\n${x2} ${y2} l\nS\n"
+}
+
+/// Set the PDF stroke line width (in points).
+pub fn pdf_set_line_width(w: f32) -> str {
+    "${w} w\n"
 }
 
 /// PDF rectangle outline operator.
@@ -340,6 +349,7 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     }
 
     // ---- Full rectangular grid: vertical lines run through the band row ----
+    parts.push(pdf_set_line_width(GRID_LINE_WIDTH))
     let v: u64 = 0
     while v <= 7u64 {
         let vx: f32 = grid_left + v.to_f32() * cell_w
@@ -463,6 +473,8 @@ pub fn render_mini_calendar(mv: MonthView, opts: RenderOptions, x: f32, y_top: f
     let parts: Vec<str> = Vec.new()
     let s: f32 = scale
     let inset: f32 = 2.0 * s
+
+    parts.push(pdf_set_line_width(GRID_LINE_WIDTH))
 
     // ---- Title: centered in the top ~10px of the band cell ----
     // Title baseline moved down inside the band so glyphs don't rise above the top line

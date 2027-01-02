@@ -63,6 +63,7 @@ updateBooklet();
   --card-bg: var(--gray-0);
   --section-bg: var(--indigo-1);
   --section-border: var(--indigo-3);
+  --ui-border-width: 0.33px;
   --section-text: var(--indigo-11);
   --calendar-bg: var(--violet-1);
   --calendar-border: var(--violet-3);
@@ -141,7 +142,7 @@ form { display: flex; flex-direction: column; gap: var(--size-fluid-2); }
 /* Card sections */
 .card-section {
   background: var(--section-bg);
-  border: 1px solid var(--section-border);
+  border: var(--ui-border-width) solid var(--section-border);
   border-radius: var(--radius-2);
   padding: var(--size-fluid-2);
 }
@@ -175,7 +176,7 @@ input[type="text"] {
   font-family: var(--font-sans);
   font-size: var(--font-size-2);
   padding: var(--size-1) var(--size-2);
-  border: 1px solid var(--gray-4);
+  border: var(--ui-border-width) solid var(--gray-4);
   border-radius: var(--radius-1);
   background: var(--card-bg);
   color: var(--gray-12);

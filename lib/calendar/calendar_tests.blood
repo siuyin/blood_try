@@ -120,6 +120,29 @@ test "pdf_set_gray produces g operator" {
     assert pdf_set_gray(0.6).contains("g")
 }
 
+test "pdf_set_line_width emits w operator" {
+    assert pdf_set_line_width(0.33).contains("0.33 w")
+}
+
+test "render_month_panel uses hairline grid lines" {
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
+    let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
+    assert pdf.contains("0.33 w")
+    assert pdf.contains("m")
+    assert pdf.contains("l")
+    assert pdf.contains("S")
+}
+
+test "render_mini_calendar uses hairline grid lines" {
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
+    let mv: MonthView = month_view(2027, 1)?
+    let pdf: str = render_mini_calendar(mv, opts, 10.0, 100.0, 80.0, 40.0, 1.0)
+    assert pdf.contains("0.33 w")
+    assert pdf.contains("m")
+    assert pdf.contains("l")
+    assert pdf.contains("S")
+}
+
 test "render_month_panel landscape mediabox" {
     let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
