@@ -166,10 +166,10 @@ test "render_month_panel title uses serif-bold F1 not sans-serif F2" {
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
     // Title text is present
     assert pdf.contains("(February 2027) Tj")
-    // Title drawn with Times-Bold (/F1) at title size (40 pt at scale 1.0)
-    assert pdf.contains("/F1 40")
+    // Title drawn with Times-Bold (/F1) at title size (44 pt at scale 1.0)
+    assert pdf.contains("/F1 44")
     // Title not drawn with Helvetica (/F2)
-    assert !std.text.contains(pdf, "/F2 40")
+    assert !std.text.contains(pdf, "/F2 44")
 }
 
 test "render_month_panel reminder labels use sans-serif Helvetica at 12 pt" {

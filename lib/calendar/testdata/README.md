@@ -9,7 +9,7 @@ current broken output, January 2027) is intentionally NOT committed.
 
 Key reference properties (measured from the PNG, landscape 792x540 PDF at ~1.4x):
 
-- Large bold serif title ("February 2027"), centered near the top (~40 pt).
+- Large bold serif title ("February 2027"), centered near the top (~44 pt).
 - Full weekday names as **smaller, regular serif, all black** headers sitting just
   above the grid top line (Times-Roman, ~11 pt). Weekend headers are NOT colored.
 - Full rectangular grid with thin black lines occupying most of the page height.

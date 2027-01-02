@@ -322,7 +322,7 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     // ---- Title: large bold serif, centered near the top ----
     let mname: str = std.time.month_long(mv.month)
     let title: str = "${mname} ${mv.year}"
-    let title_size: f32 = 40.0 * s
+    let title_size: f32 = 44.0 * s  // 44 pt at reference scale (+4 pt)
     let title_w: f32 = (title.len().to_f32()) * title_size * 0.55
     let title_x: f32 = ox + (page_w - title_w) / 2.0
     // Title baseline ≈ 42px from top of reference
