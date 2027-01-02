@@ -161,6 +161,17 @@ test "render_month_panel contains month title" {
     assert pdf.contains("F1")
 }
 
+test "render_month_panel title uses serif-bold F1 not sans-serif F2" {
+    let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
+    let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
+    // Title text is present
+    assert pdf.contains("(February 2027) Tj")
+    // Title drawn with Times-Bold (/F1) at title size (40 pt at scale 1.0)
+    assert pdf.contains("/F1 40")
+    // Title not drawn with Helvetica-Bold (/F2)
+    assert !std.text.contains(pdf, "/F2 40")
+}
+
 test "render_month_panel contains full weekday names" {
     let opts: RenderOptions = RenderOptions { color: false, morning: false, afternoon: false, night: false }
     let pdf: str = render_month_panel(2027, 2, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
