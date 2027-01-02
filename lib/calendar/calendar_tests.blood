@@ -168,8 +168,27 @@ test "render_month_panel title uses serif-bold F1 not sans-serif F2" {
     assert pdf.contains("(February 2027) Tj")
     // Title drawn with Times-Bold (/F1) at title size (40 pt at scale 1.0)
     assert pdf.contains("/F1 40")
-    // Title not drawn with Helvetica-Bold (/F2)
+    // Title not drawn with Helvetica (/F2)
     assert !std.text.contains(pdf, "/F2 40")
+}
+
+test "render_month_panel reminder labels use sans-serif Helvetica at 12 pt" {
+    let opts: RenderOptions = RenderOptions { color: false, morning: true, afternoon: true, night: true }
+    let pdf: str = render_month_panel(2027, 1, opts, 792.0, 540.0, 0.0, 0.0, 1.0)?
+    let pages: Vec<str> = Vec.new()
+    pages.push(pdf.clone())
+    let doc: str = pdf_document(pages, 792.0, 540.0)
+    // Reminder labels are present
+    assert pdf.contains("(Morning) Tj")
+    assert pdf.contains("(Afternoon) Tj")
+    assert pdf.contains("(Night) Tj")
+    // Labels drawn with Helvetica (/F2) at 12 pt (reference scale)
+    assert pdf.contains("/F2 12")
+    // Labels not drawn with Times-Bold (/F1)
+    assert !std.text.contains(pdf, "/F1 12")
+    // The /F2 font resource is Helvetica (normal), not Helvetica-Bold
+    assert doc.contains("/BaseFont /Helvetica ")
+    assert !doc.contains("/Helvetica-Bold")
 }
 
 test "render_month_panel contains full weekday names" {

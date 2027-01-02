@@ -177,7 +177,7 @@ fn pad10(u: u64) -> str {
 
 /// Assemble a multi-page PDF document from page content streams.
 /// All pages share the same MediaBox dimensions and two base-14 fonts:
-/// /F1 Times-Bold (calendar title, weekday headers, day numbers) and /F2 Helvetica-Bold (declared, unused by layout).
+/// /F1 Times-Bold (calendar title, weekday headers, day numbers) and /F2 Helvetica (reminder labels).
 pub fn pdf_document(pages: Vec<str>, page_w: f32, page_h: f32) -> str {
     let parts: Vec<str> = Vec.new()
     let off: u64 = 0u64
@@ -240,10 +240,10 @@ pub fn pdf_document(pages: Vec<str>, page_w: f32, page_h: f32) -> str {
     parts.push("${f1_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>\nendobj\n")
     off += "${f1_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>\nendobj\n".len()
 
-    // Font object: Helvetica-Bold (/F2) - declared, unused by calendar layout
+    // Font object: Helvetica (/F2) - reminder labels
     obj_starts.push(off)
-    parts.push("${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n")
-    off += "${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n".len()
+    parts.push("${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n")
+    off += "${f2_obj} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n".len()
 
     // XREF
     let xref_start: u64 = off
@@ -283,7 +283,7 @@ fn reminder_slot(bx: f32, by: f32, size: f32, label: str, label_size: f32) -> st
     parts.push(pdf_line(bx, by + size, bx, by))
     // Label to the right of the checkbox, baseline vertically centered on the box
     // then nudged 2pt down so it sits better with the square.
-    parts.push(pdf_text(bx + size + 2.0, by + size / 2.0 - 2.0, label, "F1", label_size))
+    parts.push(pdf_text(bx + size + 2.0, by + size / 2.0 - 2.0, label, "F2", label_size))
     std.text.join(parts, "")
 }
 
@@ -405,9 +405,9 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     // border (grid_bottom). Everything scales with `s`.
     if opts.morning || opts.afternoon || opts.night {
         let checkbox_size: f32 = 6.0 * s
-        let label_size: f32 = 9.0 * s
+        let label_size: f32 = 12.0 * s  // +3 pt vs reference (9s -> 12s at s=1)
         let slot_pitch: f32 = 13.0 * s
-        let first_label_baseline: f32 = 27.0 * s  // below day-number baseline (cell_top - 21s)
+        let first_label_baseline: f32 = 28.0 * s  // below day-number baseline (cell_top - 21s), includes 1s top padding
 
         let r = 0u64
         while r < week_rows {
