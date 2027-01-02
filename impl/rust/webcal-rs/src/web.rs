@@ -146,7 +146,7 @@ pub fn render_form(today: &CalcDate, opts: &GenerateOptions) -> String {
 
     let mut html = String::new();
 
-    html.push_str("    <form method=\"get\" action=\"/generate-pdf\">\n");
+    html.push_str("    <form method=\"get\" action=\"generate-pdf\">\n");
 
     // Card 1: What to generate
     html.push_str("      <section class=\"card-section\">\n");
@@ -306,7 +306,7 @@ pub fn handle_index(today: &CalcDate, query: &str) -> HttpResponse {
     };
 
     let template = find_asset("/page.html").unwrap_or_else(|| {
-        "<form method=\"get\" action=\"/generate-pdf\">{{FORM_CONTENT}}</form>".to_string()
+        "<form method=\"get\" action=\"generate-pdf\">{{FORM_CONTENT}}</form>".to_string()
     });
     let form_content = render_form(today, &opts);
     let page = template.replace("{{FORM_CONTENT}}", &form_content);
@@ -536,7 +536,7 @@ mod tests {
         };
         let form = render_form(&today, &opts);
         assert!(form.contains("<form"));
-        assert!(form.contains("action=\"/generate-pdf\""));
+        assert!(form.contains("action=\"generate-pdf\""));
         assert!(form.contains("What to generate"));
         assert!(form.contains("When"));
         assert!(form.contains("How it looks"));
@@ -575,7 +575,7 @@ mod tests {
         let page = template.replace("{{FORM_CONTENT}}", &form);
         assert!(page.contains("<!DOCTYPE html>"));
         assert!(page.contains("<title>WebCal - Calendar Generator</title>"));
-        assert!(page.contains("<script src=\"/script.js\"></script>"));
+        assert!(page.contains("<script src=\"script.js\"></script>"));
         assert!(page.contains(&form));
         assert!(!page.contains("<table class=\"calendar\""));
     }
