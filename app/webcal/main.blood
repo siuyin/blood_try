@@ -163,7 +163,7 @@ fn handle_index(req: http.Request) -> http.Response needs { std.sys.Clock } {
     }
 
     // Load the HTML template from assets
-    let template: str = find_asset("/page.html") ?? "<form method=\"get\" action=\"/generate-pdf\">{{FORM_CONTENT}}</form>"
+    let template: str = find_asset("/page.html") ?? "<form method=\"get\" action=\"generate-pdf\">{{FORM_CONTENT}}</form>"
     let form_content: str = render_form(today, opts)
     let page: str = std.text.replace(template, "{{FORM_CONTENT}}", form_content)
     resp(200u16, page)
@@ -270,7 +270,7 @@ fn render_form(today: std.time.Date, opts: GenerateOptions) -> str {
     let html: std.text.Builder = std.text.Builder.new()
 
     // Form: everything submits to GET /generate-pdf
-    html.push_str("    <form method=\"get\" action=\"/generate-pdf\">\n")
+    html.push_str("    <form method=\"get\" action=\"generate-pdf\">\n")
 
     // Card 1: What to generate
     html.push_str("      <section class=\"card-section\">\n")

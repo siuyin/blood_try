@@ -24,8 +24,8 @@ test "GET / serves embedded HTML with text/html content type" {
         let body: str = body_text(res)
         assert std.text.contains(body, "<!DOCTYPE html>")
         assert std.text.contains(body, "<title>WebCal - Calendar Generator</title>")
-        assert std.text.contains(body, "<link rel=\"stylesheet\" href=\"/style.css\">")
-        assert std.text.contains(body, "<script src=\"/script.js\"></script>")
+        assert std.text.contains(body, "<link rel=\"stylesheet\" href=\"style.css\">")
+        assert std.text.contains(body, "<script src=\"script.js\"></script>")
         assert std.text.contains(body, "Generate PDF")
         assert std.text.contains(body, "What to generate")
         assert std.text.contains(body, "When")
@@ -231,7 +231,7 @@ test "webcal-render-form-structure" {
     }
     let form: str = render_form(today, opts)
     assert form.contains("<form")
-    assert form.contains("action=\"/generate-pdf\"")
+    assert form.contains("action=\"generate-pdf\"")
     assert form.contains("What to generate")
     assert form.contains("When")
     assert form.contains("How it looks")
@@ -267,7 +267,11 @@ test "webcal-handle-index-uses-template" {
     let page: str = std.text.replace(template, "{{FORM_CONTENT}}", form)
     assert page.contains("<!DOCTYPE html>")
     assert page.contains("<title>WebCal - Calendar Generator</title>")
-    assert page.contains("<script src=\"/script.js\"></script>")
+    assert page.contains("<script src=\"script.js\"></script>")
+    // No root-absolute asset/form URLs — they break behind a path-based reverse proxy.
+    assert !std.text.contains(page, "href=\"/")
+    assert !std.text.contains(page, "src=\"/")
+    assert !std.text.contains(page, "action=\"/")
     assert page.contains(form)
     // No redundant calendar preview table
     assert !std.text.contains(page, "<table class=\"calendar\"")
