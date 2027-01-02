@@ -305,7 +305,7 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
 
     parts.push("BT\n")
 
-    // ---- Grid geometry: integrated bottom band row (week rows + 1 band row) ----
+    // ---- Grid geometry: fixed six-row calendar grid ----
     let margin: f32 = 30.0 * s
     let grid_left: f32 = ox + margin
     let grid_right: f32 = ox + page_w - margin
@@ -316,7 +316,7 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     let grid_bottom: f32 = oy + 26.0 * s
     let grid_height: f32 = grid_top - grid_bottom
     let week_rows: u64 = mv.grid.len()
-    let total_rows: u64 = week_rows + 1u64  // week rows + one integrated bottom band row
+    let total_rows: u64 = 6u64   // fixed 6-row calendar grid
     let row_h: f32 = grid_height / total_rows.to_f32()
 
     // ---- Title: large bold serif, centered near the top ----
@@ -447,8 +447,8 @@ pub fn render_month_panel(year: i32, month: std.time.Month, opts: RenderOptions,
     }
 
     // ---- Bottom band row: prev/next mini-calendars inside the rightmost two grid cells ----
-    // Band row top edge is just below the last week row
-    let band_top: f32 = grid_top - week_rows.to_f32() * row_h
+    // Band row top edge is always the start of the 6th row (row index 5)
+    let band_top: f32 = grid_top - 5.0 * row_h   // mini-calendars sit on the 6th row
     let mini_cell_w: f32 = cell_w
 
     // Previous month mini-calendar (column 5)
